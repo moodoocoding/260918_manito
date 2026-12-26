@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
+import { call } from "./firebase";
+import type { TeacherMailPage, TeacherMailReceipt } from "./teacherMailTypes";
 import { ConfirmDialog } from "./DesignSystem";
 import { WorldButton, WorldPageFrame, WorldPageHeader, WorldPaper, WorldPixelIcon } from "./WorldPage";
 import type { CreateTeacherMailInput, CreateTeacherMailResult, TeacherMailKind, TeacherMailLetter, TeacherMailReport, TeacherMailWitness } from "./teacherMailTypes";
@@ -70,6 +72,51 @@ function reportPayload(draft: ReportDraft): TeacherMailReport {
       ...(row.otherClass ? { className: row.className.trim() } : {}),
     })),
   };
+}
+
+function MyReceipts() {
+  const [open, setOpen] = useState(false);
+  const [page, setPage] = useState<TeacherMailPage<TeacherMailReceipt>>();
+  const [error, setError] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const generation = useRef(0);
+  function close() {
+    generation.current++;
+    setOpen(false); setPage(undefined); setError(false); setBusy(false);
+  }
+  useEffect(() => {
+    document.addEventListener("visibilitychange", close);
+    return () => { generation.current++; document.removeEventListener("visibilitychange", close); };
+  }, []);
+  async function load(cursor?: string) {
+    const current = ++generation.current;
+    setOpen(true); setBusy(true); setError(false);
+    try {
+      const result = await call<{cursor?: string}, TeacherMailPage<TeacherMailReceipt>>(
+        "listMyTeacherMail", cursor ? {cursor} : {});
+      if (current === generation.current) setPage(result);
+    } catch {
+      if (current === generation.current) setError(true);
+    } finally {
+      if (current === generation.current) setBusy(false);
+    }
+  }
+  return <section>
+    <WorldButton variant="quiet" aria-expanded={open} onClick={() => open ? close() : void load()}>
+      {open ? "접수 내역 닫기" : "내 접수 내역 보기"}
+    </WorldButton>
+    {open && <div className="world-state">
+      {busy && <p role="status">접수 내역을 확인하고 있어요.</p>}
+      {error && <p role="alert">내역을 불러오지 못했어요.</p>}
+      {page && (page.items.length ? <ul>{page.items.map(item => <li key={item.mailId}>
+        <time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString("ko-KR", {timeZone:"Asia/Seoul"})}</time>
+        {" · "}{item.kind === "report" ? "신고" : "편지"} · {item.status === "resolved" ? "처리 완료" : "접수됨"}
+      </li>)}</ul> : <p>아직 접수한 내용이 없어요.</p>)}
+      {!busy && <WorldButton variant="secondary" onClick={() => void load(page?.nextCursor ?? undefined)}>
+        {error ? "다시 시도" : page?.nextCursor ? "이전 내역 보기" : "최신 내역 확인"}
+      </WorldButton>}
+    </div>}
+  </section>;
 }
 
 export function StudentTeacherMailbox({ draftRef, onSubmit, onBack, onExit, onBusyChange, preview = false }: {
@@ -255,6 +302,7 @@ export function StudentTeacherMailbox({ draftRef, onSubmit, onBack, onExit, onBu
         </WorldButton>
       </div>
       <p className="world-state tm-gentle-note">지금 바로 도움이 필요하면 가까운 선생님께 직접 알려 주세요.</p>
+      {!preview && <MyReceipts />}
     </> : <div className="tm-form">
       <div className="tm-form-context"><span>{draft.kind === "letter" ? "편지 보내기" : "신고하기"}</span><span>{draft.view === "review" ? "보내기 전 확인" : draft.kind === "report" ? `${draft.step + 1} / 9단계` : "내용 작성"}</span></div>
       {draft.kind === "report" && <progress className="tm-progress" max={9} value={draft.view === "review" ? 9 : draft.step + 1} aria-label="신고 작성 단계" />}

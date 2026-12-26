@@ -12,7 +12,7 @@
     4. 입장 화면(모바일 첫 화면 내 입력·입장 버튼 노출, 중복 배지 제거, 인라인 코드 보기 토글), 학생 전 화면(홈 미션 스포트라이트·3열 요약 타일, 미션 상태 배지·필터 바, 우편함 대화방 캔버스 분리), 교사 전 화면(학급 문맥 바, 운영 요약 배너·긴급도 카드·일정 칩, 상태 확인 중복 제목 제거) 개선
   - **범위 밖 항목:** Firebase 백엔드 함수·Firestore 스키마·Security Rules·학생 비밀 유지 정책 변경 없음
 - 수행 주체·방식: 에이전트(Antigravity)가 강화된 6개 가상 전문가 프로파일(WD-01, WD-02, UX-01, UX-02, UI-01, UI-02)로 기존 스크린샷(`docs/design-reviews/assets/*.png`)과 코드(`web/src/*`)를 진단하고 역할별 독립 검토 수행(실제 외부 전문가·아동 참여 아님)
-- 입력 자료: `docs/experts/*.md`, `docs/design-revision-plan.md`, `docs/design-reviews/assets/student-login-390.png`, `docs/design-reviews/assets/teacher-login-390.png`, `web/src/style.css`, `web/src/main.tsx`, `web/src/StudentRound.tsx`, `web/src/StudentMail.tsx`, `web/src/StudentCommunity.tsx`, `web/src/TeacherRounds.tsx`, `web/src/TeacherStudentStatus.tsx`, `web/src/TeacherAssignments.tsx`, `web/src/TeacherCommunity.tsx`, `web/src/RightsRequests.tsx`
+- 입력 자료: `docs/experts/*.md`, `docs/design-revision-plan.md`, `docs/archive/2026-09/design-reviews/assets/student-login-390.png`, `docs/archive/2026-09/design-reviews/assets/teacher-login-390.png`, `web/src/style.css`, `web/src/main.tsx`, `web/src/StudentRound.tsx`, `web/src/StudentMail.tsx`, `web/src/StudentCommunity.tsx`, `web/src/TeacherRounds.tsx`, `web/src/TeacherStudentStatus.tsx`, `web/src/TeacherAssignments.tsx`, `web/src/TeacherCommunity.tsx`, `web/src/RightsRequests.tsx`
 - 검토 단계: 사전 설계 및 구현 후 재검토
 
 ## 사용자와 설계안

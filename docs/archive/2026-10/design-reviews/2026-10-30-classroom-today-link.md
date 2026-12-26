@@ -3,9 +3,9 @@
 ## 검토 정보
 
 - 날짜 / 대상 설계 버전 또는 커밋: 2026-10-30 / 학급 공간의 오늘 할 일 장소 연결 변경
-- 요청과 변경 범위 / 범위 밖 항목: 2D 학급 공간의 ‘오늘 할 일’ 장소를 펼침 패널에서 사용자가 지정한 `https://schooldoc-nine.vercel.app/s/missions/b98b324f-fedf-4f70-b259-e048159f69e5`로 이동하는 링크로 바꾼다. 링크 대상 서비스의 화면이나 코드는 범위 밖이다.
+- 요청과 변경 범위 / 범위 밖 항목: 2D 학급 공간의 ‘오늘 할 일’ 장소를 펼침 패널에서 사용자가 지정한 `https://schooldoc-nine.vercel.app/s/missions/{boardToken}`로 이동하는 링크로 바꾼다. 링크 대상 서비스의 화면이나 코드는 범위 밖이다.
 - 수행 주체·방식: Codex 한 에이전트가 여섯 가상 프로파일의 기준을 개별 적용했다. 외부 전문가 자문은 없었다.
-- 입력 자료: 이번 사용자 요청, `web/src/StudentClassroom.tsx`, `docs/design-reviews/2026-10-30-class-space-main.md`, 전문가 운영 지침 및 6개 프로파일
+- 입력 자료: 이번 사용자 요청, `web/src/StudentClassroom.tsx`, `docs/archive/2026-10/design-reviews/2026-10-30-class-space-main.md`, 전문가 운영 지침 및 6개 프로파일
 - 검토 단계: 사전 설계
 
 ## 사용자와 설계안
@@ -43,7 +43,7 @@
 
 | 환경·폭·입력 방식 | 경로·상태·재현 순서 | 기대 결과 | 실제 결과·증거 | 미확인/잔여 문제 |
 |---|---|---|---|---|
-| 로컬 Vite 미리보기, 접근성 트리와 href | 지도에서 ‘오늘 할 일’ 링크 확인 | 앵커 링크 이름과 href가 요청한 주소와 일치한다. | 접근성 트리에서 링크로 노출되는 것을 확인했고, DOM href가 `https://schooldoc-nine.vercel.app/s/missions/b98b324f-fedf-4f70-b259-e048159f69e5`와 정확히 일치했다. | 외부 목적지 본문은 브라우징 도구에서 접근 불가해 확인하지 못함 |
+| 로컬 Vite 미리보기, 접근성 트리와 href | 지도에서 ‘오늘 할 일’ 링크 확인 | 앵커 링크 이름과 href가 요청한 주소와 일치한다. | 접근성 트리에서 링크로 노출되는 것을 확인했고, DOM href가 `https://schooldoc-nine.vercel.app/s/missions/{boardToken}`와 정확히 일치했다. | 외부 목적지 본문은 브라우징 도구에서 접근 불가해 확인하지 못함 |
 
 | 프로파일 | 구현 결과와 확인 증거 | 판정 |
 |---|---|---|

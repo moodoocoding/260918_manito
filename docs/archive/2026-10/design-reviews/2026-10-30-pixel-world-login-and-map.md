@@ -5,7 +5,7 @@
 - 날짜 / 대상 설계 버전 또는 커밋: 2026-10-30 / 학생 로그인 및 로그인 후 첫 화면 개편 설계
 - 요청과 변경 범위 / 범위 밖 항목: 기존 학생 카드 인증 화면과 로그인 후 메인 공간을 첨부 참조의 레트로 픽셀 아트·횡스크롤 게임 분위기로 다시 구성한다. 기존 Firebase 로그인·보안·기능/API/데이터 계약은 유지한다. 교사 화면, 외부 학교 문서 페이지, 게임 점수·재화·랭킹 기능은 범위 밖이다.
 - 수행 주체·방식: Codex 한 에이전트가 여섯 가상 프로파일의 기준을 각각 적용해 사용자가 첨부한 이미지, 요구사항, 학생 로그인·공간 코드와 기존 작업 기록을 검토했다. 외부 전문가 자문은 없었다.
-- 입력 자료: 사용자 첨부 `codex-clipboard-6ff5656f-44fa-410a-9a73-c249b2659985.png`, `AGENTS.md`, `docs/experts/README.md`와 여섯 프로파일, `web/src/main.tsx`, `web/src/StudentClassroom.tsx`, `web/src/style.css`, `docs/design-reviews/2026-10-30-class-space-main.md`
+- 입력 자료: 사용자 첨부 `codex-clipboard-6ff5656f-44fa-410a-9a73-c249b2659985.png`, `AGENTS.md`, `docs/experts/README.md`와 여섯 프로파일, `web/src/main.tsx`, `web/src/StudentClassroom.tsx`, `web/src/style.css`, `docs/archive/2026-10/design-reviews/2026-10-30-class-space-main.md`
 - 검토 단계: 사전 설계
 
 ## 사용자와 설계안

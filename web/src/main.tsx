@@ -15,7 +15,10 @@ import { schooldocMissionsClient } from "./schooldocMissionsConfig";
 import { StudentLogin } from "./StudentLogin";
 import { TeacherLogin } from "./TeacherLogin";
 import { TeacherServiceConnection, TeacherServiceHub } from "./TeacherServiceHub";
-import { teacherLanding, teacherLocation, teacherMailServerReady, teacherNavigationGroups, teacherPages, type TeacherPage } from "./teacherNavigation";
+import { TeacherClassBoard } from "./TeacherClassBoard";
+import { TeacherServices } from "./TeacherServices";
+import { TeacherTasks } from "./TeacherTasks";
+import { classBoardServerReady, teacherTasksDemo, teacherTasksLinked, teacherLanding, teacherLocation, teacherMailServerReady, teacherNavigationGroups, teacherPages, type TeacherPage } from "./teacherNavigation";
 import { APP_NAME } from "./appIdentity";
 import { WorldButton, WorldPageBoundary, WorldPageFrame, WorldPageHeader, WorldPaper } from "./WorldPage";
 import { StudentTeacherMailbox, StudentTeacherMailboxPending, emptyTeacherMailboxDraft, isTeacherMailboxDraftDirty, type TeacherMailboxDraft } from "./StudentTeacherMailbox";
@@ -70,11 +73,13 @@ const legacyStudentContexts: Partial<Record<StudentPage, { title: string; intro:
 };
 type TeacherStatus = { status: "pending" | "verified" | "suspended"; displayName: string };
 type ClassItem = { classId: string; classCode?: string; name: string; schoolYear: number; gradeBand: string; memberCount: number };
+type ReportClass = Pick<ClassItem, "classId" | "name" | "schoolYear">;
+type ClassList = { pendingClasses?: ReportClass[]; classes: ClassItem[]; reportClasses?: ReportClass[] };
 type ClassInfo = ClassItem & { classCode: string };
 type Member = { studentUid: string; displayName: string; accessStatus: string; printableCardAvailable: boolean };
 type Card = { studentUid: string; displayName: string; cardCode: string };
 type PrintSheet = { cards: Card[]; qrDataUrl: string; entryUrl: string };
-type StudentHome = { displayName: string; className: string; gradeBand?: string; round: null | {
+type StudentHome = { services?: string[]; displayName: string; className: string; gradeBand?: string; round: null | {
   roundId: string; title: string; status: string;
 } };
 type HistoryRound = {roundId: string; title: string; status: string; startsAt?: string};
@@ -112,6 +117,9 @@ function App() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [teacher, setTeacher] = useState<TeacherStatus | null>(null);
+  const [pendingClasses,setPendingClasses] = useState<ReportClass[]>([]);
+  const [reportClasses, setReportClasses] = useState<ReportClass[]>([]);
+  const [reportClassId, setReportClassId] = useState("");
   const [classes, setClasses] = useState<ClassItem[]>([]);
   const [selected, setSelected] = useState<ClassInfo | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
@@ -128,6 +136,7 @@ function App() {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState("");
   const [historyReload, setHistoryReload] = useState(0);
+  const studentReadVersion = useRef(0);
   const [studentRefreshVersion, setStudentRefreshVersion] = useState(0);
   const [studentRoundPending, setStudentRoundPending] = useState(false);
   const [openHistoryRoundId, setOpenHistoryRoundId] = useState<string | null>(null);
@@ -179,6 +188,7 @@ function App() {
   const teacherClassTitle = useRef<HTMLHeadingElement | null>(null);
   const teacherCreateToggle = useRef<HTMLButtonElement | null>(null);
   const focusStudentTitleAfterNavigation = useRef(false);
+  const focusAfterExit = useRef(false);
   const preserveErrorOnSignOut = useRef(false);
 
   useEffect(() => {
@@ -196,10 +206,16 @@ function App() {
   }, [selected?.classId, selected?.name, selected?.classCode, selected?.schoolYear, selected?.gradeBand]);
 
   useEffect(() => {
-    if (!focusStudentTitleAfterNavigation.current) return;
+    if (loading) return;
+    if (role === "none" && route === "student") {
+      if (error) document.getElementById("student-login-error")?.focus();
+      else if (focusAfterExit.current) document.getElementById("student-class-code")?.focus();
+      focusAfterExit.current = false;
+    }
+    if (role !== "student" || !focusStudentTitleAfterNavigation.current) return;
     focusStudentTitleAfterNavigation.current = false;
     document.querySelector<HTMLElement>(".student-page-title")?.focus();
-  }, [studentPage]);
+  }, [studentPage, loading, role, route, error]);
 
   useEffect(() => {
     const backButton = document.querySelector<HTMLButtonElement>(".world-page-back");
@@ -217,6 +233,7 @@ function App() {
     generation.current += 1;
     classSelectVersion.current += 1;
     classesRef.current = [];
+    setPendingClasses([]); setReportClasses([]); setReportClassId("");
     setTeacher(null); setClasses([]); setSelected(null); setMembers([]); setMembersLoading(false);
     setPrintSheet(null); setSelectedCardUids([]); setPendingPrint(null); setHome(null);
     cardReadVersion.current++; setCardCodes({}); setCardCodesHidden(false);
@@ -229,13 +246,15 @@ function App() {
     teacherMailboxDraft.current = emptyTeacherMailboxDraft();
     teacherMailboxBusy.current = false;
     studentWorldPosition.current = 8;
-    setCardCodeInput(""); setClassCodeInput(""); setShowCardInput(false);
+    setCardCodeInput(""); setClassCodeInput(""); setShowCardInput(false); setRememberStudent(false);
     setTeacherPage("classes"); setStudentPage("today"); setConfirmMember(null);
     setEditingMemberUid(null); setEditingMemberName("");
     roundDirty.current = false;
   }, []);
 
   const exit = useCallback(async (broadcast = true, keepError = false) => {
+    focusAfterExit.current = window.location.pathname.startsWith("/student");
+    if (focusAfterExit.current) history.replaceState(null, "", "/student");
     clearPrivate();
     setRole("none");
     if (!keepError) setError("");
@@ -247,27 +266,6 @@ function App() {
 
   const loadTeacher = useCallback(async () => {
     const current = generation.current;
-    const currentUser = auth.currentUser;
-    const initialToken = currentUser ? await getIdTokenResult(currentUser) : null;
-    const alreadyVerifiedClaim = initialToken?.claims.role === "teacher" && initialToken?.claims.teacherVerified === true;
-
-    if (alreadyVerifiedClaim) {
-      const [status, result] = await Promise.all([
-        call<null, TeacherStatus>("getTeacherStatus", null),
-        call<null, { classes: ClassItem[] }>("listClasses", null),
-      ]);
-      if (current !== generation.current) return;
-      setTeacher(status);
-      if (status.status === "verified") {
-        classesRef.current = result.classes;
-        setClasses(result.classes);
-      } else {
-        classesRef.current = [];
-        setClasses([]); setSelected(null); setMembers([]);
-      }
-      return;
-    }
-
     const status = await call<null, TeacherStatus>("getTeacherStatus", null);
     if (current !== generation.current) return;
     setTeacher(status);
@@ -279,21 +277,26 @@ function App() {
         }
       }
       if (current !== generation.current) return;
-      const result = await call<null, { classes: ClassItem[] }>("listClasses", null);
+      const result = await call<null, ClassList>("listClasses", null);
       if (current !== generation.current) return;
       classesRef.current = result.classes;
       setClasses(result.classes);
+      setPendingClasses(result.pendingClasses ?? []);
+      setReportClasses(result.reportClasses ?? []);
     } else {
       classesRef.current = [];
-      setClasses([]); setSelected(null); setMembers([]);
+      setClasses([]); setPendingClasses([]); setReportClasses([]); setReportClassId(""); setSelected(null); setMembers([]);
     }
+    return status.status;
   }, []);
 
   const loadStudent = useCallback(async () => {
     const current = generation.current;
-    const result = await call<null, StudentHome>("getStudentHome", null);
-    if (current !== generation.current) return;
-    if (studentRoundId.current !== result.round?.roundId) {
+    const version = ++studentReadVersion.current;
+    const result = await call<{pilotVersion: string}, StudentHome>("getStudentHome", {pilotVersion:"v1"});
+    if (current !== generation.current || version !== studentReadVersion.current) return;
+    if (result.services && !result.services.includes("mail")) teacherMailboxDraft.current = emptyTeacherMailboxDraft();
+    if (studentRoundId.current !== (result.round?.roundId ?? null)) {
       studentRoundId.current = result.round?.roundId ?? null;
       setStudentMissionUi({filter:"all",category:"전체",limit:8});
       studentMailDraft.current = emptyStudentMailDraft();
@@ -303,7 +306,7 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (role !== "student" || studentPage !== "history") return;
+    if (role !== "student" || studentPage !== "history" || (home?.services && !home.services.includes("manitto"))) return;
     let active = true;
     setHistoryLoading(true);
     setHistoryError("");
@@ -312,7 +315,7 @@ function App() {
       .catch((caught) => { if (active) setHistoryError(errorText(caught)); })
       .finally(() => { if (active) setHistoryLoading(false); });
     return () => { active = false; };
-  }, [role, studentPage, historyReload]);
+  }, [role, studentPage, historyReload, home]);
 
   useEffect(() => {
     if (isTeacherRoomPreview) {
@@ -367,7 +370,7 @@ function App() {
         }
         teacherMailboxDraft.current = emptyTeacherMailboxDraft();
       }
-      if (roundDirty.current && !window.confirm("저장하지 않은 시즌 준비 내용이 있어요. 입력을 버리고 이동할까요?")) {
+      if (roundDirty.current && !window.confirm("저장하지 않은 내용이 있어요. 입력을 버리고 이동할까요?")) {
         history.pushState(null, "", lastTeacherPath.current);
         return;
       }
@@ -400,6 +403,7 @@ function App() {
         const token = await getIdTokenResult(user);
         if (current !== generation.current) return;
         if (token.claims.role === "student") {
+          focusStudentTitleAfterNavigation.current = true;
           setRole("student"); setRoute("student");
           if (!window.location.pathname.startsWith("/student")) history.replaceState(null, "", "/student");
           const studentPath = studentLocation(window.location.pathname);
@@ -415,7 +419,7 @@ function App() {
             return;
           }
           setRole("teacher"); setRoute("teacher");
-          await loadTeacher();
+          if (await loadTeacher() !== "verified") return;
           const location = teacherLocation(window.location.pathname);
           const landing = teacherLanding(window.location.pathname, classesRef.current.map((item) => item.classId));
           if (landing.classId) {
@@ -428,6 +432,7 @@ function App() {
           else if (!window.location.pathname.startsWith("/teacher")) history.replaceState(null, "", "/teacher");
         }
       } catch (caught) {
+        if (current !== generation.current) return;
         const message = errorText(caught);
         await exit(true, true);
         setError(message);
@@ -447,26 +452,26 @@ function App() {
 
   useEffect(() => {
     if (role !== "student") return;
-    let timer: ReturnType<typeof setTimeout>;
-    const reset = () => { clearTimeout(timer); timer = setTimeout(() => void exit(), 5 * 60_000); };
-    for (const name of ["pointerdown", "keydown", "touchstart"]) window.addEventListener(name, reset);
-    reset();
-    return () => {
-      clearTimeout(timer);
-      for (const name of ["pointerdown", "keydown", "touchstart"]) window.removeEventListener(name, reset);
-    };
-  }, [role, exit]);
-
-  useEffect(() => {
-    if (role !== "student") return;
+    const current = generation.current;
+    let check = 0;
     const resume = () => {
-      if (document.visibilityState === "visible") void loadStudent().catch(async (caught) => {
-        await exit(); setError(errorText(caught));
+      const attempt = ++check;
+      if (document.visibilityState !== "visible") return;
+      void loadStudent().catch(async (caught) => {
+        if (current !== generation.current || attempt !== check) return;
+        await exit();
+        setError(errorText(caught));
       });
     };
     document.addEventListener("visibilitychange", resume);
     window.addEventListener("pageshow", resume);
-    return () => { document.removeEventListener("visibilitychange", resume); window.removeEventListener("pageshow", resume); };
+    window.addEventListener("popstate", resume);
+    return () => {
+      check++;
+      document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("pageshow", resume);
+      window.removeEventListener("popstate", resume);
+    };
   }, [role, loadStudent, exit]);
 
   useEffect(() => {
@@ -483,7 +488,7 @@ function App() {
   function openTeacherPage(page: TeacherPage, section?: TeacherStatusSection) {
     if (page === "classes") { openClasses(); return; }
     if (!selected) return;
-    if (page !== teacherPage && roundDirty.current && !window.confirm("저장하지 않은 시즌 준비 내용이 있어요. 입력을 버리고 이동할까요?")) return;
+    if (page !== teacherPage && roundDirty.current && !window.confirm("저장하지 않은 내용이 있어요. 입력을 버리고 이동할까요?")) return;
     if (page !== teacherPage) roundDirty.current = false;
     setTeacherPage(page); setError(""); setNotice("");
     setTeacherStatusTarget(page === "status" ? section ?? null : null);
@@ -496,9 +501,9 @@ function App() {
   }
 
   function openClasses() {
-    if (roundDirty.current && !window.confirm("저장하지 않은 시즌 준비 내용이 있어요. 입력을 버리고 학급 목록으로 이동할까요?")) return;
+    if (roundDirty.current && !window.confirm("저장하지 않은 내용이 있어요. 입력을 버리고 학급 목록으로 이동할까요?")) return;
     roundDirty.current = false;
-    setTeacherPage("classes"); setShowCreateClass(false); setTeacherStatusTarget(null); setPrintSheet(null); setPendingPrint(null); setSelectedCardUids([]);
+    setReportClassId(""); setTeacherPage("classes"); setShowCreateClass(false); setTeacherStatusTarget(null); setPrintSheet(null); setPendingPrint(null); setSelectedCardUids([]);
     history.pushState(null, "", teacherPreviewUrl("/teacher"));
     lastTeacherPath.current = "/teacher";
     window.scrollTo(0, 0);
@@ -534,9 +539,10 @@ function App() {
   }
 
   async function selectClass(classId: string, page: TeacherPage = "services", recordHistory = true) {
-    if (roundDirty.current && !window.confirm("저장하지 않은 시즌 준비 내용이 있어요. 입력을 버리고 학급을 바꿀까요?")) return;
+    if (roundDirty.current && !window.confirm("저장하지 않은 내용이 있어요. 입력을 버리고 학급을 바꿀까요?")) return;
     roundDirty.current = false;
     const current = generation.current;
+    setReportClassId("");
     const selectVersion = ++classSelectVersion.current;
     setPrintSheet(null); setSelectedCardUids([]); setPendingPrint(null); setDeleteName("");
     setError(""); setNotice("");
@@ -607,7 +613,7 @@ function App() {
       const createdCode = newClassCode.trim().toUpperCase();
       const key = JSON.stringify([createdName, newYear, newGrade, createdCode]);
       if (pendingCreate.current?.key !== key) pendingCreate.current = { key, requestId: crypto.randomUUID() };
-      const result = await call<object, { classId: string; classCode?: string }>("createClass", {
+      const result = await call<object, { classId: string; classCode?: string; pendingApproval?:boolean }>("createClass", {
         name: createdName,
         schoolYear: newYear,
         gradeBand: newGrade,
@@ -617,6 +623,12 @@ function App() {
       pendingCreate.current = null;
       setNewClassName("");
       setNewClassCode("");
+      if (result.pendingApproval) {
+        setShowCreateClass(false);
+        await loadTeacher();
+        setNotice("학급을 만들었어요. 시범 승인 후 학생을 등록할 수 있어요.");
+        return;
+      }
       const optimisticItem: ClassItem = {
         classId: result.classId,
         classCode: result.classCode,
@@ -963,6 +975,12 @@ function App() {
     && (memberFilter === "all" || member.accessStatus === memberFilter));
 
   const studentFrame = legacyStudentContexts[studentPage];
+  const allowed = (name: string) => !home?.services || home.services.includes(name);
+  const unavailable = studentPage === "mail" && !allowed("mail") ? "비밀 우체통"
+    : studentPage === "today-tasks" && !allowed("tasks") ? "오늘 할 일"
+    : studentPage === "community" && !allowed("board") && !allowed("balance") ? "우리 반 게시판"
+    : studentPage !== "help" && manittoServicePages.includes(studentPage) && !allowed("manitto") ? "마니또"
+    : null;
   return <div className={`app-shell${role === "student" ? " student-app world-theme" : ""}${role === "student" && studentPage === "today" ? " classroom-app" : ""}${(role === "student" && studentPage !== "today") || role === "teacher" ? " world-feature-shell" : ""}${role === "teacher" ? " teacher-world-shell" : ""}${role === "student" && studentPage === "today-tasks" ? " today-tasks-app" : ""}${role === "none" ? (route === "student" ? " student-entry-app" : " teacher-entry-app") : ""}`}>
     {role === "none" && <div className="topbar-surface no-print">
       <header className="topbar">
@@ -978,10 +996,15 @@ function App() {
     </div>}
 
     <main className="content no-print">
-      {error && <div className="message error" role="alert">{error}</div>}
+      {error && !(route === "student" && role === "none") && <div className="message error" role="alert">{error}</div>}
       {notice && <div className="message success" role="status">{notice}</div>}
-      {loading ? <section className="panel centered"><p>입장 정보를 확인하고 있어요…</p></section> :
-        role === "student" ? <section className="student-grid student-shell">
+      {loading ? <section className="panel centered"><p role="status">입장 정보를 확인하고 있어요…</p></section> :
+        role === "student" && unavailable ? <WorldPageFrame ariaLabel={unavailable}>
+          <WorldPageHeader title={unavailable} onBack={() => openStudentPage("today")} onExit={() => void exit()} />
+          <WorldPaper><p role="status">우리 반에서 아직 열지 않은 활동이에요.</p>
+            <WorldButton variant="secondary" onClick={() => openStudentPage("help")}>선생님 도움</WorldButton>
+          </WorldPaper>
+        </WorldPageFrame> : role === "student" ? <section className="student-grid student-shell">
           <WorldPageBoundary title={studentFrame?.title} icon={studentPage === "manitto" ? "sprout" : studentPage === "friend-mail" ? "envelope" : studentPage === "history" ? "book" : "clipboard"} intro={studentFrame?.intro} onBack={() => openStudentPage("today")} onExit={() => {
             const hasDraft = Object.values(studentMailDraft.current.drafts).some((draft) => draft.freeText.trim());
             if (studentPage === "friend-mail" && hasDraft && !window.confirm("작성 중인 쪽지가 있어요. 활동을 마칠까요? 작성한 내용은 지워져요.")) return;
@@ -998,7 +1021,7 @@ function App() {
           {studentPage === "today-tasks" && <StudentTodayTasks client={schooldocMissionsClient} autoConnect authorize={async () => {
             const current = generation.current;
             try {
-              const verifiedHome = await call<null, StudentHome>("getStudentHome", null);
+              const verifiedHome = await call<{pilotVersion: string}, StudentHome>("getStudentHome", {pilotVersion:"v1"});
               if (current !== generation.current) throw new DOMException("요청이 취소됐어요.", "AbortError");
               return verifiedHome.displayName;
             } catch (caught) {
@@ -1023,17 +1046,22 @@ function App() {
               }
               throw caught;
             }
-          }} onBack={() => openStudentPage("today")} onExit={() => { void exit(); }} onBusyChange={(value) => { teacherMailboxBusy.current = value; }} /> : <StudentTeacherMailboxPending onBack={() => openStudentPage("today")} onExit={() => { void exit(); }} />)}
+          }} onBack={() => openStudentPage("today")} onExit={() => { void exit(); }} onBusyChange={(value) => { if (generation.current === activeStudentGeneration) teacherMailboxBusy.current = value; }} /> : <StudentTeacherMailboxPending onBack={() => openStudentPage("today")} onExit={() => { void exit(); }} />)}
           {studentPage === "friend-mail" && <>{home?.round ? <StudentRound key={home.round.roundId} roundId={home.round.roundId} status={home.round.status} refreshVersion={studentRefreshVersion} view="mail" gradeBand={home.gradeBand} missionUi={studentMissionUi} onMissionUiChange={setStudentMissionUi} mailDraftRef={studentMailDraft} onBusyChange={(busy) => { if (generation.current === activeStudentGeneration) { studentRoundBusy.current = busy; setStudentRoundPending(busy); } }} /> : <section className="world-section"><h2>친구 쪽지가 아직 열리지 않았어요</h2><p>진행 중인 마니또 활동이 시작되면 친구와 쪽지를 주고받을 수 있어요. 지난 쪽지는 지난 활동에서 볼 수 있어요.</p><WorldButton variant="secondary" onClick={() => openStudentPage("history")}>지난 활동 보기</WorldButton></section>}</>}
-          {studentPage === "community" && <StudentCommunity roundId={home?.round?.roundId} onBack={() => openStudentPage("today")} onExit={() => { void exit(); }} classLabel={home?.className} />}
-          {studentPage === "help" && <>{home?.round && <StudentRound key={home.round.roundId} roundId={home.round.roundId} status={home.round.status} refreshVersion={studentRefreshVersion} view="help" gradeBand={home.gradeBand} missionUi={studentMissionUi} onMissionUiChange={setStudentMissionUi} mailDraftRef={studentMailDraft} onBusyChange={(busy) => { if (generation.current === activeStudentGeneration) { studentRoundBusy.current = busy; setStudentRoundPending(busy); } }} />}
+          {studentPage === "community" && <StudentCommunity boardEnabled={allowed("board")} balanceEnabled={allowed("balance")} roundId={home?.round?.roundId} onBack={() => openStudentPage("today")} onExit={() => { void exit(); }} classLabel={home?.className} />}
+          {studentPage === "help" && <>{!home?.round && <section className="panel">
+              <h2>선생님께 직접 이야기해 주세요</h2>
+              <p>지금은 마니또 활동에서 도움 요청을 보낼 수 없어요. 걱정되는 일이 있으면 가까운 선생님께 바로 알려 주세요.</p>
+            </section>}{home?.round && <StudentRound key={home.round.roundId} roundId={home.round.roundId} status={home.round.status} refreshVersion={studentRefreshVersion} view="help" gradeBand={home.gradeBand} missionUi={studentMissionUi} onMissionUiChange={setStudentMissionUi} mailDraftRef={studentMailDraft} onBusyChange={(busy) => { if (generation.current === activeStudentGeneration) { studentRoundBusy.current = busy; setStudentRoundPending(busy); } }} />}
             <StudentRights /></>}
           {studentPage === "history" && <><section className="world-section"><div className="panel-section-head"><h2>공개된 활동</h2><p className="field-help">예전 활동과 쪽지는 각 활동 안에서만 볼 수 있어요.</p></div>{historyLoading && <p role="status">지난 활동을 불러오는 중이에요…</p>}{historyError && <div className="world-state world-state--error" role="alert">{historyError}<div><WorldButton variant="secondary" onClick={() => setHistoryReload((version) => version + 1)}>다시 불러오기</WorldButton></div></div>}{!historyLoading && !historyError && (historyRounds.length === 0 ? <p className="muted">아직 공개된 지난 활동이 없어요.</p> : <div className="round-list">{historyRounds.map((item) => <button key={item.roundId} className="outline" aria-expanded={openHistoryRoundId === item.roundId} onClick={() => setOpenHistoryRoundId((old) => old === item.roundId ? null : item.roundId)}><strong>{item.title}</strong><small>{item.startsAt ? `${koreaDateLabel(item.startsAt)} 시작 · ` : ""}{item.status === "archived" ? "보관됨" : "친구 공개됨"} · {openHistoryRoundId === item.roundId ? "닫기" : "기록 보기"}</small></button>)}</div>)}</section>
             {openHistoryRoundId && <StudentRound key={openHistoryRoundId} roundId={openHistoryRoundId} status="archived" refreshVersion={studentRefreshVersion} view="history" gradeBand={home?.gradeBand} missionUi={studentMissionUi} onMissionUiChange={setStudentMissionUi} mailDraftRef={studentMailDraft} />}</>}
           </WorldPageBoundary>
         </section> : route === "student" && role === "none" ? <StudentLogin
           classCode={classCodeInput} cardCode={cardCodeInput} remember={rememberStudent} showCard={showCardInput} busy={busy}
-          onClassCodeChange={setClassCodeInput} onCardCodeChange={setCardCodeInput}
+          error={error}
+          onClassCodeChange={value => { setError(""); setClassCodeInput(value); }}
+          onCardCodeChange={value => { setError(""); setCardCodeInput(value); }}
           onRememberChange={setRememberStudent} onToggleCard={() => setShowCardInput((value) => !value)}
           onSubmit={() => { void task(async () => {
             await studentLogin(classCodeInput.trim().toUpperCase(), cardCodeInput.trim().toUpperCase(), rememberStudent);
@@ -1052,9 +1080,26 @@ function App() {
             {isTeacherRoomPreview && <p className="teacher-preview-banner" role="status">개발 전용 미리보기 · 가상 학급으로 화면만 확인해요. 실제 학급을 불러오거나 내용을 저장하지 않아요.</p>}
             <section className="teacher-layout">
           {teacherPage === "classes" || !selected ? <section className="panel teacher-class-picker"><div className="page-header"><div><h2 ref={teacherClassTitle} tabIndex={-1}>학급 공통 관리</h2><p>학급을 한 번 개설하면 같은 명부와 입장 카드로 마니또와 여러 학급 서비스를 이용해요.</p></div><WorldButton ref={teacherCreateToggle} variant="secondary" aria-expanded={showCreateClass} aria-controls="teacher-create-class" onClick={() => setShowCreateClass((value) => !value)}>{showCreateClass ? "학급 목록으로" : "새 학급 개설"}</WorldButton></div>
+            {!showCreateClass && pendingClasses.length > 0 && <section className="stack world-form-content">
+              <h2>승인을 기다리는 학급</h2>
+              <ul>{pendingClasses.map(item=><li key={item.classId}>{item.schoolYear}학년도 {item.name}</li>)}</ul>
+              <button disabled={busy} onClick={() => void task(async()=>{await loadTeacher();})}>승인 상태 확인</button>
+            </section>}
+            {!showCreateClass && teacherMailServerReady && reportClasses.length > 0 && <section className="stack world-form-content">
+              <h3>이용 중지 학급의 신고 처리</h3>
+              <p>학생 입장과 새 접수는 중지됐어요. 이미 받은 신고를 확인하고 처리할 수 있어요.</p>
+              <label>신고를 확인할 학급
+                <select value={reportClassId} onChange={event => setReportClassId(event.target.value)}>
+                  <option value="">학급 선택</option>
+                  {reportClasses.map(item => <option key={item.classId} value={item.classId}>{item.schoolYear} · {item.name}</option>)}
+                </select>
+              </label>
+              {reportClasses.some(item => item.classId === reportClassId) &&
+                <TeacherMailbox key={reportClassId} classId={reportClassId} reportsOnly />}
+            </section>}
             {!showCreateClass && <><h3>내 학급</h3>
             {classes.length > 0 && <label className="teacher-class-search">학급 찾기<input type="search" value={classSearch} onChange={(event) => setClassSearch(event.target.value)} placeholder="학급 이름 또는 학년도" /></label>}
-            {classes.length === 0 ? <p className="muted">아직 만든 학급이 없어요.</p> : <ul className="class-list">{classes.filter((item) => `${item.name} ${item.schoolYear} ${item.classCode ?? ""}`.toLocaleLowerCase().includes(classSearch.trim().toLocaleLowerCase())).map((item) => <li key={item.classId} className="class-card-item">
+            {classes.length === 0 ? <p className="muted">현재 이용 중인 학급이 없어요.</p> : <ul className="class-list">{classes.filter((item) => `${item.name} ${item.schoolYear} ${item.classCode ?? ""}`.toLocaleLowerCase().includes(classSearch.trim().toLocaleLowerCase())).map((item) => <li key={item.classId} className="class-card-item">
               <div className="class-card-info" role="button" tabIndex={0} onClick={() => void selectClass(item.classId)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") void selectClass(item.classId); }}>
                 <strong className="class-card-name">{item.name}</strong>
                 <div className="class-card-meta">
@@ -1081,7 +1126,12 @@ function App() {
               <div className="teacher-context"><div><span className="context-badge">현재 선택 학급</span><h2>{selected.name}</h2><p>{selected.schoolYear}학년도 · {selected.gradeBand === "lower" ? "1~2학년" : selected.gradeBand === "middle" ? "3~4학년" : "5~6학년"} · 학생 {membersLoading && members.length === 0 ? selected.memberCount : members.length}명</p></div><button className="small outline" onClick={openClasses}>학급 바꾸기</button></div>
               <details ref={mobileTeacherMenu} className="mobile-teacher-menu"><summary>학급 메뉴 · {teacherPages.find((page) => page.id === teacherPage)?.label}</summary><nav aria-label="학급 메뉴">{teacherNavigationGroups.map((group) => <React.Fragment key={group.label}><span className="sidebar-label">{group.label}</span>{group.pages.map((page) => <button key={page.id} aria-current={teacherPage === page.id ? "page" : undefined} onClick={() => openTeacherPage(page.id)}>{page.label}</button>)}</React.Fragment>)}</nav></details>
               {teacherPage === "services" && <TeacherServiceHub onOpen={openTeacherPage} />}
-              {(teacherPage === "today-tasks" || teacherPage === "class-board") && <TeacherServiceConnection page={teacherPage} onOpen={openTeacherPage} />}
+              {teacherPage === "today-tasks" && ((teacherTasksDemo || teacherTasksLinked) && !isTeacherRoomPreview
+                ? <TeacherTasks key={selected.classId} classId={selected.classId} onDirtyChange={value => { roundDirty.current = value; }} />
+                : <TeacherServiceConnection page={teacherPage} onOpen={openTeacherPage} />)}
+              {teacherPage === "class-board" && (classBoardServerReady && !isTeacherRoomPreview
+                ? <TeacherClassBoard key={selected.classId} classId={selected.classId} onDirtyChange={value => { roundDirty.current = value; }} />
+                : <TeacherServiceConnection page={teacherPage} onOpen={openTeacherPage} />)}
               {teacherPage === "students" && <section className="panel student-cards-panel"><div className="page-header"><div><h2>입장 카드</h2><p>학생 등록과 입장 카드를 이곳에서 관리해요.</p></div></div>
                 <div className="class-code">
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", flexWrap: "wrap", gap: "6px" }}>
@@ -1146,8 +1196,8 @@ function App() {
                   />
                 )}
 
-                {members.length > 0 ? <details className="student-registration"><summary>직접 이름 적어 등록하기</summary><form onSubmit={(event) => void register(event)} className="stack teacher-page-form"><label>이름을 한 줄에 한 명씩<textarea rows={4} value={namesInput} onChange={(event) => setNamesInput(event.target.value)} placeholder={"가람\n나래"} /></label><button disabled={busy}>학생 등록하고 카드 만들기</button></form></details>
-                  : <form onSubmit={(event) => void register(event)} className="stack teacher-page-form"><h3>직접 이름 적어 등록하기</h3><label>이름을 한 줄에 한 명씩<textarea rows={4} value={namesInput} onChange={(event) => setNamesInput(event.target.value)} placeholder={"가람\n나래"} /></label><button disabled={busy}>학생 등록하고 카드 만들기</button></form>}
+                {members.length > 0 ? <details className="student-registration"><summary>직접 이름 적어 등록하기</summary><form onSubmit={(event) => void register(event)} className="stack teacher-page-form"><label>이름 또는 별명을 한 줄에 한 명씩 적어 주세요. 별명을 권장해요.<textarea rows={4} value={namesInput} onChange={(event) => setNamesInput(event.target.value)} placeholder={"가람\n나래"} /></label><button disabled={busy}>학생 등록하고 카드 만들기</button></form></details>
+                  : <form onSubmit={(event) => void register(event)} className="stack teacher-page-form"><h3>직접 이름 적어 등록하기</h3><label>이름 또는 별명을 한 줄에 한 명씩 적어 주세요. 별명을 권장해요.<textarea rows={4} value={namesInput} onChange={(event) => setNamesInput(event.target.value)} placeholder={"가람\n나래"} /></label><button disabled={busy}>학생 등록하고 카드 만들기</button></form>}
                 <div className="card-list-heading"><div><h3>학생 명단 · {membersLoading && members.length === 0 ? selected.memberCount : members.length}명</h3><p className="field-help">출력할 학생을 선택하거나 학급 전체 카드를 바로 출력하세요.</p></div>
                   <div className="action-row">
                     <button type="button" disabled={busy || activeMemberUids.length === 0} onClick={() => void preparePrint(activeMemberUids)}>전체 카드 {activeMemberUids.length}장 출력</button>
@@ -1188,7 +1238,7 @@ function App() {
               {(["overview","rounds","status","history"] as TeacherPage[]).includes(teacherPage) && <TeacherRounds key={selected.classId} classId={selected.classId} gradeBand={selected.gradeBand} members={members} view={teacherPage as "overview" | "rounds" | "status" | "history"} statusTarget={teacherStatusTarget} onNavigate={openTeacherPage} onDirtyChange={(value) => { roundDirty.current = value; }} onRegisterStudents={registerBatchStudents} />}
               {teacherPage === "mailbox" && (teacherMailServerReady ? <TeacherMailbox key={selected.classId} classId={selected.classId} api={isTeacherRoomPreview ? previewTeacherMailApi : undefined} /> : <TeacherServiceConnection page="mailbox" onOpen={openTeacherPage} />)}
               {teacherPage === "assignments" && (isTeacherRoomPreview ? <section className="panel"><h2>배정 확인</h2><p>개발 미리보기에는 가상 배정 결과가 없어요.</p></section> : <TeacherAssignments key={selected.classId} classId={selected.classId} />)}
-              {teacherPage === "settings" && <><section className="panel"><form onSubmit={(event) => void updateClassBasicInfo(event)} className="stack teacher-page-form"><h2>학급 기본 정보 수정</h2><p className="field-help">학급 이름 오타를 고치거나 학급 코드·학년도·학년군(기본 미션 40개 구성 기준)을 수정할 수 있어요.</p><div className="form-grid"><label>학급 이름<input value={editClassName} maxLength={40} onChange={(event) => setEditClassName(event.target.value)} required /></label><label>학급 코드<input value={editClassCode} maxLength={12} onChange={(event) => setEditClassCode(event.target.value.toUpperCase())} placeholder="예: SUN2026" required /></label><label>학년도<input type="number" value={editClassYear} onChange={(event) => setEditClassYear(Number(event.target.value))} required /></label><label>학년군<select value={editClassGrade} onChange={(event) => setEditClassGrade(event.target.value)}><option value="lower">1~2학년</option><option value="middle">3~4학년</option><option value="upper">5~6학년</option></select></label></div><p className="field-help">학급 코드를 바꾸면 기존에 인쇄한 카드의 학급 코드도 변경되므로 학생들에게 바뀐 코드를 안내해 주세요.</p><div className="action-row"><button type="submit" disabled={busy || !editClassName.trim()}>학급 정보 저장</button></div></form></section><section className="panel"><h2>정보 요청·삭제</h2><p>학생이 보낸 정보 열람·정정·삭제 요청을 확인하고, 학급 전체가 더 이상 필요 없을 때 데이터를 삭제하는 곳이에요. 학생 요청은 접수만 되며 이 화면에서 자동으로 정정·삭제되지는 않아요. 개별 학생의 이름 수정이나 삭제는 입장 카드 메뉴에서 바로 처리할 수 있어요.</p><div className="action-row"><button type="button" className="small outline" onClick={() => openTeacherPage("students")}>입장 카드(학생 이름 수정·삭제)로 이동</button></div></section>{isTeacherRoomPreview ? <section className="panel"><h2>학생 정보 요청</h2><p>미리보기에서는 가상 요청이 없는 상태를 표시해요.</p><p role="status">접수된 요청이 없어요.</p></section> : <TeacherRights classId={selected.classId} />}<section className="panel"><h2>학급 데이터 삭제</h2><p>모든 시즌을 보관하거나 취소(또는 삭제)한 뒤 학급, 학생 카드와 활동 기록을 영구 삭제할 수 있어요. 되돌릴 수 없습니다.</p><label>확인을 위해 학급 이름 입력<input value={deleteName} onChange={(e) => setDeleteName(e.target.value)} /></label><button className="danger" disabled={busy || deleteName !== selected.name} onClick={() => void deleteClass()}>학급 데이터 영구 삭제</button></section></>}
+              {teacherPage === "settings" && <><section className="panel"><form onSubmit={(event) => void updateClassBasicInfo(event)} className="stack teacher-page-form"><h2>학급 기본 정보 수정</h2><p className="field-help">학급 이름 오타를 고치거나 학급 코드·학년도·학년군(기본 미션 40개 구성 기준)을 수정할 수 있어요.</p><div className="form-grid"><label>학급 이름<input value={editClassName} maxLength={40} onChange={(event) => setEditClassName(event.target.value)} required /></label><label>학급 코드<input value={editClassCode} maxLength={12} onChange={(event) => setEditClassCode(event.target.value.toUpperCase())} placeholder="예: SUN2026" required /></label><label>학년도<input type="number" value={editClassYear} onChange={(event) => setEditClassYear(Number(event.target.value))} required /></label><label>학년군<select value={editClassGrade} onChange={(event) => setEditClassGrade(event.target.value)}><option value="lower">1~2학년</option><option value="middle">3~4학년</option><option value="upper">5~6학년</option></select></label></div><p className="field-help">학급 코드를 바꾸면 기존에 인쇄한 카드의 학급 코드도 변경되므로 학생들에게 바뀐 코드를 안내해 주세요.</p><div className="action-row"><button type="submit" disabled={busy || !editClassName.trim()}>학급 정보 저장</button></div></form></section>{!isTeacherRoomPreview && <TeacherServices key={selected.classId} classId={selected.classId} />}<section className="panel"><h2>정보 요청·삭제</h2><p>학생이 보낸 정보 열람·정정·삭제 요청을 확인하고, 학급 전체가 더 이상 필요 없을 때 데이터를 삭제하는 곳이에요. 학생 요청은 접수만 되며 이 화면에서 자동으로 정정·삭제되지는 않아요. 개별 학생의 이름 수정이나 삭제는 입장 카드 메뉴에서 바로 처리할 수 있어요.</p><div className="action-row"><button type="button" className="small outline" onClick={() => openTeacherPage("students")}>입장 카드(학생 이름 수정·삭제)로 이동</button></div></section>{isTeacherRoomPreview ? <section className="panel"><h2>학생 정보 요청</h2><p>미리보기에서는 가상 요청이 없는 상태를 표시해요.</p><p role="status">접수된 요청이 없어요.</p></section> : <TeacherRights classId={selected.classId} />}<section className="panel"><h2>학급 데이터 삭제</h2><p>모든 시즌을 보관하거나 취소(또는 삭제)한 뒤 학급, 학생 카드와 활동 기록을 영구 삭제할 수 있어요. 되돌릴 수 없습니다.</p><label>확인을 위해 학급 이름 입력<input value={deleteName} onChange={(e) => setDeleteName(e.target.value)} /></label><button className="danger" disabled={busy || deleteName !== selected.name} onClick={() => void deleteClass()}>학급 데이터 영구 삭제</button></section></>}
             </div></div>}
           {classToDelete && <ConfirmDialog title={`${classToDelete.name} 학급을 삭제할까요?`} detail={`${classToDelete.name} 학급의 학생 명단, 입장 카드, 시즌과 쪽지 활동 기록이 완전히 삭제되며 복구할 수 없습니다.`} confirmLabel="학급 영구 삭제" busy={busy} onCancel={() => setClassToDelete(null)} onConfirm={async () => { if (isTeacherRoomPreview) { setClassToDelete(null); setNotice("개발 미리보기에서는 학급 데이터를 삭제하지 않아요."); return; } const target = classToDelete; setClassToDelete(null); await task(async () => { await call<object, object>("deleteClassData", { classId: target.classId, requestId: crypto.randomUUID() }); if (selected?.classId === target.classId) { setSelected(null); setMembers([]); } await loadTeacher(); setNotice(`${target.name} 학급 데이터를 삭제했어요.`); }); }} />}
           {confirmMember && <ConfirmDialog title={confirmMember.action === "rotate" ? "입장 카드를 재발급하고 출력할까요?" : confirmMember.action === "remove" ? "이 학생을 명단에서 삭제할까요?" : "학생 입장을 차단할까요?"} detail={confirmMember.action === "rotate" ? `${confirmMember.member.displayName} 학생의 이전 카드는 즉시 사용할 수 없어요. 새 카드 한 장을 이어서 출력합니다.` : confirmMember.action === "remove" ? `${confirmMember.member.displayName} 학생의 입장 카드와 명단 정보를 삭제합니다. 진행 중인 시즌에 참여하고 있는 학생은 먼저 시즌을 중지하거나 학생 참여를 중단해야 삭제할 수 있어요.` : `${confirmMember.member.displayName} 학생은 차단 해제 전까지 입장할 수 없어요.`} confirmLabel={confirmMember.action === "rotate" ? "재발급 후 출력" : confirmMember.action === "remove" ? "학생 삭제" : "입장 차단"} busy={busy} onCancel={() => setConfirmMember(null)} onConfirm={() => { const target = confirmMember; setConfirmMember(null); if (target.action === "rotate") void rotate(target.member); else if (target.action === "remove") void removeMember(target.member); else void changeAccess(target.member); }} />}

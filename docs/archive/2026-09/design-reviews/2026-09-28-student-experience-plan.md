@@ -6,7 +6,7 @@
 - 요청: 학생 화면의 간격·사용성·완성도 재검토, 다른 학생들의 미션 실천 현황 등 도움이 되는 정보를 기획하고 두 계획서를 갱신.
 - 범위: 읽기 전용 코드 진단·정책/화면/상태/계약 후보·검증 계획 작성. 제품 구현·배포·실제 학생 자료 열람은 포함하지 않음.
 - 수행 주체·방식: Codex 한 에이전트가 6개 가상 전문가 프로파일을 각각 적용한 역할 기반 검토. 외부 전문가 6명이나 실제 학생이 참여한 검토가 아님.
-- 입력: 사용자 보고, [6개 프로파일과 운영 지침](../experts/README.md), [디자인 계획](../design-revision-plan.md), [개발 계획](../manitto-development-plan.md), [작업일지](../work-log.md), `web/src/main.tsx`, `StudentRound.tsx`, `style.css`, `functions/src/rounds/activity.ts`, `missions.ts`.
+- 입력: 사용자 보고, [6개 프로파일과 운영 지침](../../../experts/README.md), [디자인 계획](../../../design-revision-plan.md), [개발 계획](../../../manitto-development-plan.md), [작업일지](../work-log.md), `web/src/main.tsx`, `StudentRound.tsx`, `style.css`, `functions/src/rounds/activity.ts`, `missions.ts`.
 - 단계: **사전 설계 준비·문서 검토**. 이번 턴에서 브라우저·스크린샷·계산 스타일 측정·실제 아동 관찰·자동 기능 테스트는 수행하지 않음.
 
 ## 사용자와 설계안
@@ -96,4 +96,4 @@ P2는 표의 담당과 단계에서 해결하고 이번 변경 범위의 P2를 �
 구현 후 WD-01/WD-02/UX-01/UX-02/UI-01/UI-02 **모두 미검증**이다. 기존 기능 테스트 기록을 신규 계획의 실제 검증 결과로 가져오지 않는다.
 
 - 완료 판정: 계획서 갱신 범위 완료. UI 수정·기능 개발·시범 운영 완료 아님.
-- 연결 문서: [디자인 수정 계획 v2.0](../design-revision-plan.md), [개발 계획 v2.3](../manitto-development-plan.md), [작업일지](../work-log.md).
+- 연결 문서: [디자인 수정 계획 v2.0](../../../design-revision-plan.md), [개발 계획 v2.3](../../../manitto-development-plan.md), [작업일지](../work-log.md).

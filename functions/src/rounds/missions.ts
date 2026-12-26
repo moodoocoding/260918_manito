@@ -94,7 +94,7 @@ export const getMissionCatalog = onCall(async (request) => {
   }
   const classRef = db.doc(`classes/${classId}`);
   const classDoc = await classRef.get();
-  assertClassTeacher(classDoc.data(), teacherUid);
+  await assertClassTeacher(classDoc.data(), teacherUid, "manitto");
   if (classDoc.get("gradeBand") !== input.gradeBand) throw new HttpsError("invalid-argument", "학급 학년군이 달라요.");
   const custom = await classRef.collection("customMissions").get();
   return {categories: missionCategories, missions: [...builtInMissions(input.gradeBand),
@@ -114,7 +114,7 @@ export const createCustomMission = onCall(async (request) => {
   const fingerprint = inputFingerprint({classId, text});
   return db.runTransaction(async (tx) => {
     const [classDoc, command] = await Promise.all([tx.get(classRef), tx.get(commandRef)]);
-    assertClassTeacher(classDoc.data(), teacherUid);
+    await assertClassTeacher(classDoc.data(), teacherUid, "manitto", tx);
     if (command.exists) {
       assertSameCommand(command.data(), "createCustomMission", teacherUid, fingerprint);
       return command.get("result") as {missionId: string; text: string; category: string};
@@ -152,7 +152,7 @@ export const updateCustomMission = onCall(async (request) => {
     const [classDoc, missionDoc, command] = await Promise.all([
       tx.get(classRef), tx.get(missionRef), tx.get(commandRef),
     ]);
-    assertClassTeacher(classDoc.data(), teacherUid);
+    await assertClassTeacher(classDoc.data(), teacherUid, "manitto", tx);
     if (command.exists) {
       assertSameCommand(command.data(), "updateCustomMission", teacherUid, fingerprint);
       return command.get("result") as { missionId: string; text: string; category: string };
@@ -185,7 +185,7 @@ export const deleteCustomMission = onCall(async (request) => {
       tx.get(classRef), tx.get(missionRef), tx.get(commandRef),
       tx.get(classRef.collection("rounds")), tx.get(classRef.collection("roundSettings")),
     ]);
-    assertClassTeacher(classDoc.data(), teacherUid);
+    await assertClassTeacher(classDoc.data(), teacherUid, "manitto", tx);
     if (command.exists) {
       assertSameCommand(command.data(), "deleteCustomMission", teacherUid, fingerprint);
       return command.get("result") as { missionId: string; status: string };

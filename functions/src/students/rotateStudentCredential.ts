@@ -30,7 +30,7 @@ export const rotateStudentCredential = onCall(
     const commandRef = classRef.collection("commands").doc(requestId);
 
     const [classBefore, existing] = await Promise.all([classRef.get(), commandRef.get()]);
-    assertClassTeacher(classBefore.data(), teacherUid);
+    await assertClassTeacher(classBefore.data(), teacherUid);
     if (existing.exists) {
       assertSameCommand(existing.data(), "rotateStudentCredential", teacherUid, fingerprint);
       throw new HttpsError(
@@ -54,7 +54,7 @@ export const rotateStudentCredential = onCall(
           transaction.get(commandRef),
           transaction.get(newLookupRef),
         ]);
-      assertClassTeacher(classSnapshot.data(), teacherUid);
+      await assertClassTeacher(classSnapshot.data(), teacherUid, undefined, transaction);
       if (commandSnapshot.exists) {
         assertSameCommand(commandSnapshot.data(), "rotateStudentCredential", teacherUid, fingerprint);
         throw new HttpsError("failed-precondition", "이미 재발급된 요청이에요. 새 카드를 다시 재발급해 주세요.");

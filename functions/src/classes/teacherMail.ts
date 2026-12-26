@@ -1,3 +1,5 @@
+import { queueReport } from "./reportNotifications.js";
+import { assertCurrentAccess, assertPilotAccess, canHandlePausedReports, currentPolicy, teacherReady } from "../shared/pilot.js";
 import { FieldValue, type DocumentReference, type DocumentSnapshot, type Query, type Transaction } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { assertClassTeacher, requireVerifiedTeacher } from "../shared/authorization.js";
@@ -17,15 +19,21 @@ async function assertStudentAccess(tx: Transaction, classRef: DocumentReference,
     || member.get("accessStatus") !== "active" || member.get("sessionVersion") !== sessionVersion) {
     throw new HttpsError("permission-denied", "입장 상태가 변경됐어요. 다시 입장해 주세요.");
   }
-  return member;
+  await assertCurrentAccess(classDoc.data(), tx);
+  assertPilotAccess(classDoc.data(), "mail");
+  return {member,classDoc};
 }
 
-async function assertTeacherAccess(tx: Transaction, classRef: DocumentReference, teacherUid: string) {
+async function assertTeacherAccess(tx: Transaction, classRef: DocumentReference, teacherUid: string, kind: unknown) {
   const [classDoc, teacher] = await Promise.all([
     tx.get(classRef), tx.get(db.doc(`teachers/${teacherUid}`)),
   ]);
-  assertClassTeacher(classDoc.data(), teacherUid);
-  if (!teacher.exists || teacher.get("verificationStatus") !== "verified") {
+  const data = classDoc.data();
+  if (kind !== "report" || !canHandlePausedReports(data, teacherUid)) {
+    await assertClassTeacher(data, teacherUid, undefined, tx);
+    if (kind !== "report") assertPilotAccess(data, "mail", teacherUid);
+  }
+  if (!teacherReady(teacher.data(), await currentPolicy(tx)) || (data?.pilot && teacher.get("pilotApproved") !== true)) {
     throw new HttpsError("permission-denied", "교사 확인이 필요해요.");
   }
 }
@@ -53,13 +61,14 @@ export const createTeacherMail = onCall(async (request) => {
   const mailRef = student.classRef.collection("teacherMailSecrets").doc();
   const commandRef = student.classRef.collection("teacherMailCommands").doc(`${student.uid}_${requestId}`);
   return db.runTransaction(async (tx) => {
-    const member = await assertStudentAccess(tx, student.classRef, student.uid, request.auth?.token.sessionVersion);
+    const {member,classDoc} = await assertStudentAccess(tx, student.classRef, student.uid, request.auth?.token.sessionVersion);
     const command = await tx.get(commandRef);
     if (command.exists) {
       assertSameCommand(command.data(), "createTeacherMail", student.uid, fingerprint);
       return command.get("result") as { mailId: string; status: "received" };
     }
     const result = { mailId: mailRef.id, status: "received" as const };
+    if (content.kind === "report") queueReport(tx,classDoc,mailRef);
     tx.create(mailRef, { ...content, studentUid: student.uid,
       studentName: member.get("displayName") ?? "학생", status: "received",
       createdAt: FieldValue.serverTimestamp() });
@@ -104,7 +113,7 @@ export const listTeacherMail = onCall(async (request) => {
   const classRef = db.doc(`classes/${classId}`);
   const collection = classRef.collection("teacherMailSecrets");
   return db.runTransaction(async (tx) => {
-    await assertTeacherAccess(tx, classRef, teacherUid);
+    await assertTeacherAccess(tx, classRef, teacherUid, kind);
     let query: Query = collection.where("kind", "==", kind).where("status", "==", status).orderBy("createdAt", "desc");
     if (cursor) {
       const position = await tx.get(collection.doc(cursor));
@@ -128,8 +137,8 @@ export const getTeacherMail = onCall(async (request) => {
   const mailId = requireDocumentId(input.mailId, "편지");
   const classRef = db.doc(`classes/${classId}`);
   return db.runTransaction(async (tx) => {
-    await assertTeacherAccess(tx, classRef, teacherUid);
     const mail = await tx.get(classRef.collection("teacherMailSecrets").doc(mailId));
+    await assertTeacherAccess(tx, classRef, teacherUid, mail.get("kind"));
     if (!mail.exists) throw new HttpsError("not-found", "편지를 찾지 못했어요.");
     tx.create(classRef.collection("auditLogs").doc(), { action: "teacher_mail.read", actorUid: teacherUid,
       mailId, createdAt: FieldValue.serverTimestamp() });
@@ -150,10 +159,10 @@ export const resolveTeacherMail = onCall(async (request) => {
   const classRef = db.doc(`classes/${classId}`);
   const commandRef = classRef.collection("teacherMailCommands").doc(`${teacherUid}_${requestId}`);
   return db.runTransaction(async (tx) => {
-    await assertTeacherAccess(tx, classRef, teacherUid);
     const [mail, command] = await Promise.all([
       tx.get(classRef.collection("teacherMailSecrets").doc(mailId)), tx.get(commandRef),
     ]);
+    await assertTeacherAccess(tx, classRef, teacherUid, mail.get("kind"));
     if (command.exists) {
       assertSameCommand(command.data(), "resolveTeacherMail", teacherUid, fingerprint);
       return command.get("result") as { mailId: string; status: "resolved" };

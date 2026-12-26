@@ -1,3 +1,4 @@
+import { virtualDevelopment } from "./virtual-policy.mjs";
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { getApps as getAdminApps, initializeApp as initializeAdminApp } from "firebase-admin/app";
@@ -12,6 +13,7 @@ import {
 } from "firebase/auth";
 import { connectFirestoreEmulator, doc, getDoc, getFirestore, setDoc } from "firebase/firestore";
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from "firebase/functions";
+import { hashSecret } from "../functions/lib/auth/codes.js";
 import { signInEmulatorGoogle } from "../scripts/emulator-google-auth.mjs";
 
 const projectId = "demo-manitto";
@@ -39,6 +41,7 @@ before(async () => {
   }
   adminAuth = getAdminAuth();
   adminDb = getAdminFirestore();
+  await virtualDevelopment(adminDb);
 
   await adminAuth.createUser({ uid: teacherUid, email: `${teacherUid}@example.test` }).catch((error) => {
     if (error.code !== "auth/uid-already-exists") throw error;
@@ -122,12 +125,23 @@ test("teacher creates a class, registers students, and rotates a student card", 
   const registerStudents = httpsCallable(teacherFunctions, "registerStudents");
   const registration = await registerStudents({
     classId,
-    displayNames: ["가람", "나래"],
+    displayNames: ["가람", "나래", "다온", "라온"],
     requestId: "students_req_001",
   });
-  assert.equal(registration.data.students.length, 2);
+  assert.equal(registration.data.students.length, 4);
+  const other = await httpsCallable(otherTeacherFunctions, "createClass")({...createInput, name: "달빛반"});
+  assert.notEqual(other.data.classId, classId);
+  await signOut(teacherAuth);
+  await signInEmulatorGoogle(teacherAuth, adminAuth, teacherUid);
+  const classes = (await httpsCallable(teacherFunctions, "listClasses")()).data.classes;
+  assert.equal(classes.length, 1);
+  assert.equal(classes[0].classId, classId);
+  assert.equal(classes[0].memberCount, 4);
+  await assert.rejects(httpsCallable(otherTeacherFunctions, "getPrintableCards")({
+    classId, studentUids: [registration.data.students[0].studentUid],
+  }), {code: "functions/permission-denied"});
   await assert.rejects(httpsCallable(otherTeacherFunctions, "registerStudents")({
-    classId, displayNames: ["가람", "나래"], requestId: "students_req_001",
+    classId, displayNames: ["가람", "나래", "다온", "라온"], requestId: "students_req_001",
   }), { code: "functions/permission-denied" });
   assert.equal(registration.data.requiresCredentialRotation, false);
   const firstStudent = registration.data.students[0];
@@ -136,7 +150,7 @@ test("teacher creates a class, registers students, and rotates a student card", 
   const printCards = httpsCallable(teacherFunctions, "getPrintableCards");
   const printable = await printCards({classId, studentUids: [firstStudent.studentUid, secondStudent.studentUid]});
   assert.deepEqual(printable.data.cards.map((card) => card.cardCode),
-    registration.data.students.map((student) => student.cardCode));
+    registration.data.students.slice(0,2).map((student) => student.cardCode));
   assert.deepEqual(printable.data.missingStudentUids, []);
   const cardAudits = await adminDb.collection(`classes/${classId}/auditLogs`).get();
   assert.ok(cardAudits.docs.some((entry) => entry.get("action") === "student.cards_print_read"
@@ -177,7 +191,7 @@ test("teacher creates a class, registers students, and rotates a student card", 
     .data.cards[0].cardCode, reprinted.data.cards[0].cardCode, "retry must keep the same card");
   const repeatedRegistration = await registerStudents({
     classId,
-    displayNames: ["가람", "나래"],
+    displayNames: ["가람", "나래", "다온", "라온"],
     requestId: "students_req_001",
   });
   assert.equal(repeatedRegistration.data.requiresCredentialRotation, true);
@@ -190,6 +204,10 @@ test("teacher creates a class, registers students, and rotates a student card", 
   const login = await loginStudent({ classCode, cardCode: firstStudent.cardCode });
   await signInWithCustomToken(studentAuth, login.data.customToken);
   const getStudentHome = httpsCallable(studentFunctions, "getStudentHome");
+  const untouched = registration.data.students[2];
+  const untouchedCard = { classCode, cardCode: untouched.cardCode };
+  await loginStudent(untouchedCard);
+  assert.equal((await httpsCallable(teacherFunctions, "getClassAccessInfo")({classId})).data.memberCount, 4);
   assert.deepEqual((await getStudentHome()).data, {
     displayName: "가람", className: "별빛반", gradeBand: "middle", round: null,
   });
@@ -213,6 +231,12 @@ test("teacher creates a class, registers students, and rotates a student card", 
     assert.equal(payload.claims.sessionVersion, 1, "old card must never receive the rotated version");
   }
   assert.notEqual(rotated.data.cardCode, firstStudent.cardCode);
+  await assert.rejects(rotate({classId, studentUid:firstStudent.studentUid, requestId:"rotate_req_001"}),
+    {code:"functions/failed-precondition"});
+  await loginStudent(untouchedCard);
+  await assert.rejects(httpsCallable(studentFunctions,"createRightsRequest")({
+    kind:"access", requestId:"stale_write_001",
+  }),{code:"functions/permission-denied"});
 
   await assert.rejects(getDoc(ownMember));
   await assert.rejects(getStudentHome(), { code: "functions/permission-denied" });
@@ -237,6 +261,17 @@ test("teacher creates a class, registers students, and rotates a student card", 
   const resumed = await loginStudent({ classCode, cardCode: rotated.data.cardCode });
   await signInWithCustomToken(studentAuth, resumed.data.customToken);
   assert.equal((await getStudentHome()).data.displayName, "가람");
+
+  // Older cards keep the four-character lookup prefix but use an independent secret.
+  const legacy = registration.data.students[3];
+  const secret = crypto.randomUUID().replaceAll("-", "").slice(0, 8).toUpperCase();
+  await adminDb.doc(`studentCredentials/${legacy.studentUid}`).update({
+    ...await hashSecret(secret), encryptedCardCode: FieldValue.delete(),
+  });
+  await assert.rejects(loginStudent({classCode, cardCode: legacy.cardCode}), {code:"functions/unauthenticated"});
+  const oldFormat = await loginStudent({classCode, cardCode: legacy.cardCode + secret});
+  await signInWithCustomToken(studentAuth, oldFormat.data.customToken);
+  assert.equal((await getStudentHome()).data.displayName, legacy.displayName);
 
   await adminDb.doc(`teachers/${teacherUid}`).update({ verificationStatus: "suspended" });
   assert.equal((await httpsCallable(teacherFunctions, "getTeacherStatus")()).data.status, "suspended");

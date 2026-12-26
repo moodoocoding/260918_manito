@@ -4,6 +4,36 @@
 
 **계층 기준:** 상위는 [통합 학급 플랫폼](class-platform-architecture.md)이며 기존 `classes`/`members`/로그인 자격·코드는 공통 기반으로 계승한다. `rounds`, `activeRoundId`, `lastRoundId`는 마니또 서비스의 문맥이지 학급 월드나 타 서비스의 실행 상태가 아니다. 회차 유무·종료로 학급 독립 기능을 차단하지 않는다. 아래 회차/배정 규칙은 마니또 기록에 적용한다. 기존 경로를 초기화·재생성하는 변경은 아니다.
 
+## 가상 시범 학급과 학급별 서비스 · 2026-12-26
+
+서버 전용 설정은 학생 입력으로 지정할 수 없다. 이 절은 W04~W12 로컬 변경이며 기존 회차와 학급의 UID, 카드, 코드, 안내와 과거 경로를 유지한다.
+
+| 경로 | 값과 접근 경계 |
+|---|---|
+| `classes/{classId}.pilot` | `active`, `teacherUid`, `policyVersion: "v1"`, `services` 배열. 승인 담당자는 `teacherUids`에 포함되고 자격이 유효해야 한다. null·잘못된 형식·중지 상태에서는 입장과 일반 업무를 차단한다. 허용 항목은 `manitto`, `mail`, `board`, `balance`, `ai`, `tasks`, `schooldoc`이다. 브라우저 쓰기는 금지한다. |
+| `classes/{classId}/classBoard/notice` | `version`, `draftText`, `postedText`, `postedAt`, `updatedAt`, `updatedBy`. 원문은 서버 전용이며 학생 호출은 게시본만 반환한다. 시즌별 교사 안내와 분리한다. |
+| `classes/{classId}/balanceGamePublic/progress` | 기존 진행 필드에 `gameId`를 더한다. 해당 활동의 유효 참가자만 완료자 표시 이름과 수, 전체 인원, 상태 및 변경 시각을 읽는다. 시범에서는 `balance`를 검사한다. 과거 회차의 진행 읽기에는 회차 권한도 필요하다. |
+| `classes/{classId}/balanceGameSecrets/current` 및 `archive_{gameId}` | 참여자·선택·짝·보관 시각·진행 사본과 하위 `submissions`는 서버 전용이다. 명시적 교체는 기존 자료 복사, 진행 초기화와 명령·감사 기록을 한 트랜잭션에서 처리한다. |
+| `classes/{classId}/demoTasks/board` 및 `demoTaskChecks/{uid}` | 연습용 과제 배열과 개인 완료 시각을 분리한다. 교사 작성은 에뮬레이터에서만 가능하다. 직접 읽기와 쓰기는 거절한다. |
+| `classes/{classId}/taskConnections/schooldoc` | 서버가 명부 확인값과 사전 지정한 학급·공개 보드 설정을 검사한다. 연결할 학급을 추측하거나 자동 등록하지 않는다. [연동 계약](today-tasks-integration-plan.md)을 따른다. |
+
+#### 운영 결정 후 추가된 값
+
+- 시범 학급은 생성 직후 `pilot.active:false`, `pendingApproval:true`, `services:[]`로 시작한다. 승인 시 담당자·서비스를 확인해 `active:true`로 바꾸고 대기 표시를 제거한다. `services`는 승인 상한이며 교사의 `selectedServices`와 교집합만 허용한다. `selectedServices` 필드가 없으면 승인 목록을 쓴다. 변경마다 `serviceVersion`을 0부터 1씩 올리고 `class.services`를 감사한다.
+- 시범 학생의 `schoolYear` 다음 해 2월 28일 15시 UTC부터 신규 로그인과 기존 세션의 요청·직접 읽기를 거부한다. 교사의 기록 확인, 데이터 삭제와 별개다.
+- `classes/{classId}/reportAlerts/{reportId}`는 담당 UID, 신고 경로와 대기 상태만 기록한다. `system/reportEmail.enabled`가 참이고 확인된 Google 이메일이 있으면 트리거가 `mail/{reportId}`에 수신 주소와 고정 문안을 저장하고 `queued`로 바꾼다. 이 경로들은 서버 전용이다. 발송 대기와 실제 전달을 구분한다. 학급 삭제 시 해당 대기 문서를 함께 삭제한다. 이미 전달된 메일은 회수되지 않는다.
+
+## 승인 설정과 중지
+
+| 서버 전용 값 | 검사 |
+|---|---|
+| `system/pilotRequired` | `enabled: true`, `policyVersion: "v1"`, `transfers` 세 필드를 요구한다. 전송 배열은 기본적으로 빈 배열을 명시한다. 현재 전송 대상은 `schooldoc`이다. 기존 `ai` 값은 호환을 위해 읽되 전송에 쓰지 않는다. 잘못된 값·중복·중지·구버전은 차단하며 개발 모드로 되돌리지 않는다. |
+| `teachers/{uid}` | 시범은 `verificationStatus: "verified"`와 `pilotApproved: true`가 모두 필요하다. 신규 Google 가입은 자동 승인하며 명시적 대기·중지·회수를 로그인으로 해제하지 않는다. |
+| `classes/{classId}.pilot` | 위의 지정 교사·버전·학급 상태와 요청 서비스 목록을 검사한다. 자리바꾸기 자체 계산에는 `balance`, 외부 과제에는 `tasks`와 `schooldoc`이 모두 필요하다. 전송은 별도로 전역 목록도 검사한다. |
+| `system/development` | 시범 설정 문서가 아예 없고 `virtualOnly: true`일 때만 기존 가상 학급 호환을 허용한다. 함수는 추가로 `demo-manitto`와 `manito-938cc`로 제한한다. Rules는 서버가 관리하는 표식을 신뢰하므로 실제 운영 DB에는 이 문서를 만들지 않는다. |
+
+두 설정이 모두 없으면 기본 차단한다. 클라이언트는 두 설정을 읽거나 수정할 수 없다. 중지는 시범 설정을 삭제하지 않고 `enabled: false`를 사용한다. 개별 학급만 중지하면 승인된 담당 교사의 기존 신고 처리는 가능하다. 전역 정지와 교사 승인 철회는 그 경로도 닫는다. 정지 전에 진행 중인 안전 사안을 인계한다. 학생 인증 토큰의 `pilotVersion`과 `sessionVersion`은 별도로 검사한다. 가상 테스트용 `demoBackups`·`demoHolds`는 [삭제 리허설](../tests/pilot.integration.test.mjs)에서만 만든다. 운영 보관 기간이나 외부 백업 삭제를 정의하지 않는다.
+
 ## 핵심 결정
 
 - 학급은 여러 회차를 가진다. 지난 회차 문서를 초기화하거나 재사용하지 않는다.
@@ -147,4 +177,4 @@ Firebase Admin SDK는 Security Rules를 우회한다. 따라서 ‘서버만’�
 
 ## 2026-10-30 자리바꾸기 회차 결합 복구
 
-자리바꾸기는 현재 마니또 회차가 없어도 열리는 학급 활동이다. 학급 직속 경로만 새로 사용하고 기존round의배정/날짜/기록·구자리바꾸기 경로는 변경하지 않는다. 최초 조회에서 활성 카드명부를 트랜잭션으로 고정하며 홀수·2명미만은 질문탐색만 허용한다. 참여/재시도/AI확정은 동일명부와현재카드·학급상태를재확인한다. 전체 명부/선택/전체짝은 학생에게 반환하지 않는다. 최초 독립세션의 다음활동 생성/초기화 UI는 미구현이다.
+자리바꾸기는 현재 마니또 회차가 없어도 열리는 학급 활동이다. 학급 직속 경로만 새로 사용하고 기존round의배정/날짜/기록·구자리바꾸기 경로는 변경하지 않는다. 최초 조회에서 활성 카드명부를 트랜잭션으로 고정하며 홀수·2명미만은 질문탐색만 허용한다. 참여/재시도/짝 확정은 동일명부와현재카드·학급상태를재확인한다. 전체 명부/선택/전체짝은 학생에게 반환하지 않는다. 교사가 새 활동을 열면 이전 자료를 별도 보관한다.

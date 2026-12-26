@@ -1,11 +1,12 @@
-import { FieldValue } from "firebase-admin/firestore";
+import { assertCurrentAccess, assertPilotAccess, currentPolicy } from "./pilot.js";
+import { FieldValue, type Transaction } from "firebase-admin/firestore";
 import type { CallableRequest } from "firebase-functions/v2/https";
 import { HttpsError } from "firebase-functions/v2/https";
 import { auth, db } from "./firebase.js";
 
 export async function ensureVerifiedTeacherAccount(
   request: CallableRequest<unknown>,
-): Promise<{ uid: string; status: "verified" | "suspended"; displayName: string }> {
+): Promise<{ uid: string; status: "pending" | "verified" | "suspended"; displayName: string }> {
   const uid = request.auth?.uid;
   if (!uid || request.auth?.token.role === "student") {
     throw new HttpsError("unauthenticated", "교사 로그인이 필요해요.");
@@ -15,27 +16,31 @@ export async function ensureVerifiedTeacherAccount(
   }
 
   const teacherRef = db.doc(`teachers/${uid}`);
-  const teacher = await teacherRef.get();
-  const tokenName = typeof request.auth?.token.name === "string" ? request.auth.token.name : "";
-  const existingName = typeof teacher.get("displayName") === "string" ? teacher.get("displayName") : "";
-  const displayName = existingName || tokenName;
-
-  if (teacher.exists && teacher.get("verificationStatus") === "suspended") {
-    return { uid, status: "suspended", displayName };
-  }
-
-  if (!teacher.exists || teacher.get("verificationStatus") !== "verified" || (!existingName && tokenName)) {
-    await teacherRef.set(
-      {
+  const result = await db.runTransaction(async tx => {
+    const [teacher, policy] = await Promise.all([tx.get(teacherRef), currentPolicy(tx)]);
+    const tokenName = typeof request.auth?.token.name === "string" ? request.auth.token.name : "";
+    const existingName = typeof teacher.get("displayName") === "string" ? teacher.get("displayName") : "";
+    const displayName = existingName || tokenName;
+    if (teacher.get("verificationStatus") === "suspended") {
+      return { uid, status: "suspended" as const, displayName };
+    }
+    // Login never undoes a suspension, a pending decision or an explicit pilot revocation.
+    if (policy.mode === "closed" || (teacher.exists && teacher.get("verificationStatus") !== "verified")
+      || (policy.mode === "pilot" && teacher.get("pilotApproved") === false)) {
+      return {uid, status:"pending" as const, displayName};
+    }
+    const join = policy.mode === "pilot" && teacher.get("pilotApproved") !== true;
+    if (!teacher.exists || join || (!existingName && tokenName)) {
+      tx.set(teacherRef, {
         displayName,
-        verificationStatus: "verified",
-        ...(teacher.exists ? {} : { createdAt: FieldValue.serverTimestamp() }),
+        ...(!teacher.exists ? {verificationStatus:"verified", createdAt:FieldValue.serverTimestamp()} : {}),
+        ...(join ? {pilotApproved:true} : {}),
         updatedAt: FieldValue.serverTimestamp(),
-      },
-      { merge: true },
-    );
-  }
-
+      }, {merge:true});
+    }
+    return { uid, status:"verified" as const, displayName };
+  });
+  if (result.status !== "verified") return result;
   if (request.auth?.token.role !== "teacher" || request.auth?.token.teacherVerified !== true) {
     await auth.setCustomUserClaims(uid, {
       role: "teacher",
@@ -43,7 +48,7 @@ export async function ensureVerifiedTeacherAccount(
     }).catch(() => undefined);
   }
 
-  return { uid, status: "verified", displayName };
+  return result;
 }
 
 export async function requireVerifiedTeacher(request: CallableRequest<unknown>): Promise<string> {
@@ -59,10 +64,12 @@ export async function requireVerifiedTeacher(request: CallableRequest<unknown>):
   return result.uid;
 }
 
-export function assertClassTeacher(
+export async function assertClassTeacher(
   classData: FirebaseFirestore.DocumentData | undefined,
   teacherUid: string,
-): void {
+  service?: "manitto",
+  tx?: Transaction,
+): Promise<void> {
   if (
     !classData
     || classData.status !== "active"
@@ -71,4 +78,6 @@ export function assertClassTeacher(
   ) {
     throw new HttpsError("permission-denied", "이 학급을 관리할 권한이 없어요.");
   }
+  assertPilotAccess(classData, service, teacherUid);
+  await assertCurrentAccess(classData, tx, teacherUid);
 }

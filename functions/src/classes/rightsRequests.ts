@@ -1,3 +1,4 @@
+import { assertCurrentAccess, assertPilotAccess } from "../shared/pilot.js";
 import { FieldValue } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { assertClassTeacher, requireVerifiedTeacher } from "../shared/authorization.js";
@@ -11,7 +12,7 @@ export const createRightsRequest = onCall(async (request) => {
   const input = requireRecord(request.data);
   const requestId = requireRequestId(input.requestId);
   const kind = input.kind;
-  if (!["access", "correction", "deletion"].includes(String(kind))) {
+  if (typeof kind !== "string" || !["access", "correction", "deletion"].includes(String(kind))) {
     throw new HttpsError("invalid-argument", "요청 종류를 선택해 주세요.");
   }
   const note = input.note === undefined || input.note === "" ? "" : requireText(input.note, "요청 내용", 300);
@@ -23,6 +24,8 @@ export const createRightsRequest = onCall(async (request) => {
       tx.get(student.classRef), tx.get(student.classRef.collection("members").doc(student.uid)),
       tx.get(commandRef),
     ]);
+    await assertCurrentAccess(classDoc.data(), tx);
+    assertPilotAccess(classDoc.data());
     if (classDoc.get("status") !== "active" || member.get("accessStatus") !== "active"
       || member.get("sessionVersion") !== request.auth?.token.sessionVersion) {
       throw new HttpsError("permission-denied", "입장 상태가 변경됐어요.");
@@ -53,7 +56,7 @@ export const getRightsRequestsForTeacher = onCall(async (request) => {
   const classId = requireDocumentId(input.classId,"학급");
   const classRef = db.doc(`classes/${classId}`);
   const classDoc = await classRef.get();
-  assertClassTeacher(classDoc.data(),teacherUid);
+  await assertClassTeacher(classDoc.data(),teacherUid);
   const [requests,members] = await Promise.all([
     classRef.collection("rightsRequests").get(),classRef.collection("members").get(),
   ]);

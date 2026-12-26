@@ -5,7 +5,7 @@ import ts from "typescript";
 
 const source = await readFile(new URL("../web/src/schooldocMissionsApi.ts", import.meta.url), "utf8");
 const compiled = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText;
-const { createSchooldocMissionsClient, parseSchooldocMissionView, schooldocToday, schooldocCanReport, schooldocCanCancel, schooldocCheckLabel } =
+const { createSchooldocMissionsClient, connectedTaskClient, parseSchooldocMissionView, schooldocToday, schooldocCanReport, schooldocCanCancel, schooldocCheckLabel } =
   await import(`data:text/javascript;base64,${Buffer.from(compiled).toString("base64")}`);
 
 const token = "00000000-0000-4000-8000-000000000001";
@@ -16,6 +16,65 @@ const sampleMission = { id, title: "예시 미션", description: "가상 내용\
 const sample = () => ({ className: "가상 학급", studentName: "가상 학생", missions: [{ ...sampleMission }] });
 const signal = () => new AbortController().signal;
 const json = (value, status = 200) => new Response(JSON.stringify(value), { status, headers: { "Content-Type": "application/json" } });
+
+test("task link is resolved on every request and mismatched classes never receive a mark", async () => {
+  const writes = [];
+  const calls = [];
+  let current = sample();
+  let link = { kind: "schooldoc", className: current.className, ...config };
+  const client = connectedTaskClient(async (input) => { calls.push(input); return link; }, config, async (_, init) => {
+    const { action, status } = JSON.parse(init.body);
+    if (action === "mark") { writes.push(status); current.missions[0].check = status; }
+    return json(current);
+  });
+  const identity = current.studentName;
+  assert.deepEqual(await client.view(identity, signal()), current);
+  await client.mark(identity, id, "reported", signal());
+  assert.equal((await client.view(identity, signal())).missions[0].check, "reported");
+  await client.mark(identity, id, "unmarked", signal());
+  assert.deepEqual(await client.view(identity, signal()), sample());
+  current.className = "다른 학급";
+  await assert.rejects(client.mark(identity, id, "reported", signal()));
+  current = { ...sample(), studentName: "다른 학생" };
+  await assert.rejects(client.mark(identity, id, "reported", signal()));
+  assert.deepEqual(writes, ["reported", "unmarked"]);
+  assert.equal(calls.length, 9);
+});
+
+test("revoked task links during a preflight cannot send a mark or report success", async () => {
+  let active = true;
+  const actions = [];
+  const client = connectedTaskClient(async () => {
+    if (!active) throw new Error("revoked");
+    return {kind:"schooldoc", className:sample().className,...config};
+  },config,async (_,init) => {
+    actions.push(JSON.parse(init.body).action);
+    active = false;
+    return json(sample());
+  });
+  await assert.rejects(client.mark(sample().studentName,id,"reported",signal()));
+  assert.deepEqual(actions,["view"]);
+});
+
+test("a successful HTTP response without the requested saved state must not be shown as saved", async () => {
+  const client = connectedTaskClient(async () => ({kind:"schooldoc",className:sample().className,...config}),
+    config,async () => json(sample()));
+  await assert.rejects(client.mark(sample().studentName,id,"reported",signal()), error => error.uncertain);
+});
+
+test("unknown or changed mapping and session cancellation send nothing to Schooldoc", async () => {
+  let calls = 0;
+  const controller = new AbortController();
+  const client = connectedTaskClient(async ({identity}) => {
+    if (identity === "중지") controller.abort();
+    if (identity === "없음") throw new Error("unmapped");
+    return { kind: "schooldoc", className: sample().className, ...config, token: identity === "변경" ? id : token };
+  }, config, async () => { calls++; return json(sample()); });
+  await assert.rejects(client.view("없음", signal()));
+  await assert.rejects(client.mark("변경", id, "reported", signal()));
+  await assert.rejects(client.view("중지", controller.signal), {name:"AbortError"});
+  assert.equal(calls, 0);
+});
 
 test("same view/mark contract is sent to the original public endpoint without village credentials or identity in URL", async () => {
   const requests = [];
@@ -148,4 +207,31 @@ test("hidden pages, page departure and BFCache restore clear credentials, while 
   assert.equal(clears, 3);
   stop(); doc.dispatchEvent(new Event("visibilitychange")); page.dispatchEvent(new Event("pagehide"));
   assert.equal(clears, 3);
+});
+
+test("a closed Schooldoc link transmits nothing and an approved request contains only the public contract", async () => {
+  let approved = false;
+  const payloads = [];
+  const client = connectedTaskClient(async () => {
+    if (!approved) throw new Error("closed");
+    return {kind:"schooldoc",className:sample().className,...config};
+  },config,async (url, init) => {
+    assert.equal(url, config.endpoint);
+    assert.equal(init.credentials,"omit");
+    assert.equal(init.referrerPolicy,"no-referrer");
+    assert.equal(init.redirect,"error");
+    const command = JSON.parse(init.body);
+    payloads.push(command);
+    const result = sample();
+    if (command.action === "mark") result.missions[0].check = "reported";
+    return json(result);
+  });
+  const identity = sample().studentName;
+  await assert.rejects(client.view(identity,signal()));
+  await assert.rejects(client.mark(identity,id,"reported",signal()));
+  assert.equal(payloads.length,0);
+  approved = true;
+  await client.mark(identity,id,"reported",signal());
+  const common = {token,studentName:identity,code:identity};
+  assert.deepEqual(payloads,[{...common,action:"view"}, {...common,action:"mark",missionId:id,status:"reported"}]);
 });

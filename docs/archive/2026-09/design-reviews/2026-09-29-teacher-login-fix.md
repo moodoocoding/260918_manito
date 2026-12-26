@@ -75,4 +75,4 @@
 
 - 완료 판정: 코드 구현 및 백엔드 클라우드 배포 완료 (실제 사용자 브라우저 Google 로그인 최종 확인 대기).
 - 잔여 문제·미확인 항목·다음 조치: 로컬에 Java 런타임이 없어 Firestore 에뮬레이터 테스트는 실행하지 못했으며, 배포된 Vercel 웹에서 실제 브라우저의 Google 로그인과 VoiceOver·200% 확대 수동 확인은 미확인 항목으로 구분함.
-- 작업일지 및 관련 변경 링크: [work-log.md](../work-log.md), [firebase.ts](../../web/src/firebase.ts), [main.tsx](../../web/src/main.tsx), [authorization.ts](../../functions/src/shared/authorization.ts), [getTeacherStatus.ts](../../functions/src/teachers/getTeacherStatus.ts)
+- 작업일지 및 관련 변경 링크: [work-log.md](../work-log.md), [firebase.ts](../../../../web/src/firebase.ts), [main.tsx](../../../../web/src/main.tsx), [authorization.ts](../../../../functions/src/shared/authorization.ts), [getTeacherStatus.ts](../../../../functions/src/teachers/getTeacherStatus.ts)

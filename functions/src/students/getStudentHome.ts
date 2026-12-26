@@ -1,29 +1,25 @@
+import { assertPilotAccess, hasPilotAccess, pilotVersion } from "../shared/pilot.js";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { db } from "../shared/firebase.js";
 import { requireActiveStudent } from "../shared/student.js";
 
 export const getStudentHome = onCall( async (request) => {
-  const uid = request.auth?.uid;
-  const token = request.auth?.token;
-  if (!uid || token?.role !== "student" || token.memberId !== uid || typeof token.classId !== "string") {
-    throw new HttpsError("permission-denied", "학생 계정을 확인해 주세요.");
+  const {uid, classId, classDoc: classSnapshot, member: memberSnapshot} = await requireActiveStudent(request);
+  if (classSnapshot.get("pilot") && request.data?.pilotVersion !== pilotVersion) {
+    throw new HttpsError("permission-denied", "새로고침한 뒤 다시 입장해 주세요.");
   }
-  const classId = token.classId;
-  const [classSnapshot, memberSnapshot] = await Promise.all([
-    db.doc(`classes/${classId}`).get(),
-    db.doc(`classes/${classId}/members/${uid}`).get(),
-  ]);
-  if (
-    !classSnapshot.exists || classSnapshot.get("status") !== "active"
-    || !memberSnapshot.exists || memberSnapshot.get("accessStatus") !== "active"
-    || memberSnapshot.get("sessionVersion") !== token.sessionVersion
-  ) throw new HttpsError("permission-denied", "입장 카드가 변경되었어요. 선생님께 확인해 주세요.");
-
   const roundId = classSnapshot.get("activeRoundId") ?? classSnapshot.get("lastRoundId");
-  const gradeBand = classSnapshot.get("gradeBand") as string;
-  if (typeof roundId !== "string") {
-    return { displayName: memberSnapshot.get("displayName") as string,
-      className: classSnapshot.get("name") as string, gradeBand, round: null };
+  const profile = {
+    displayName: memberSnapshot.get("displayName") as string,
+    className: classSnapshot.get("name") as string,
+    gradeBand: classSnapshot.get("gradeBand") as string,
+    ...(classSnapshot.get("pilot") && {
+      services: (["manitto", "board", "balance", "mail", "tasks"] as const)
+        .filter(service => hasPilotAccess(classSnapshot.data(), service)),
+    }),
+  };
+  if (!hasPilotAccess(classSnapshot.data(), "manitto") || typeof roundId !== "string") {
+    return {...profile, round: null};
   }
   const [round, participation] = await Promise.all([
     db.doc(`classes/${classId}/rounds/${roundId}`).get(),
@@ -32,13 +28,10 @@ export const getStudentHome = onCall( async (request) => {
   if (!round.exists || !participation.exists || participation.get("participationStatus") !== "active"
     || (classSnapshot.get("activeRoundId") !== roundId
       && !["revealed", "archived"].includes(round.get("status")))) {
-    return { displayName: memberSnapshot.get("displayName") as string,
-      className: classSnapshot.get("name") as string, gradeBand, round: null };
+    return {...profile, round: null};
   }
   return {
-    displayName: memberSnapshot.get("displayName") as string,
-    className: classSnapshot.get("name") as string,
-    gradeBand,
+    ...profile,
     round: {
       title: round.get("title") as string,
       status: round.get("status") as string,
@@ -49,6 +42,7 @@ export const getStudentHome = onCall( async (request) => {
 
 export const listStudentRounds = onCall(async (request) => {
   const student = await requireActiveStudent(request);
+  assertPilotAccess(student.classDoc.data(), "manitto");
   const rounds = await student.classRef.collection("rounds").get();
   const completed = rounds.docs.filter((doc) => ["revealed", "archived"].includes(doc.get("status")));
   const own = await Promise.all(completed.map(async (round) => ({

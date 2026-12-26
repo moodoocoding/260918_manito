@@ -1,5 +1,17 @@
 # ‘오늘 할 일’ Schooldoc 연동 개발 계획
 
+## 2026-12-26 · 현재 연결 방식
+
+[운영 결정 26~29](operating-decisions.md)에 따라 Schooldoc을 원본으로 사용한다. 아래 10월의 브라우저 직접 연결·이름 조회 방식은 과거 기록이다. 새 코드는 학급·학생 ID를 확인하고 외부 요청을 서버에서만 보낸다. 로컬에서는 실제 외부 통신을 금지하고 가상 응답을 시험했다.
+
+1. 전역 전송 목록에 `schooldoc`이 있고 학급에 `tasks`와 `schooldoc`이 허용돼야 한다. 서버 전용 `classes/{classId}/taskConnections/schooldoc`의 `enabled,classId,className,endpoint,token,rosterFingerprint`를 확인한다. 명부 확인값은 문서 ID순의 `[uid,표시이름]` 배열을 서버의 `inputFingerprint`로 계산한다. 허용 호스트는 [연결 코드](../functions/src/classes/schooldoc.ts)에 고정했다.
+2. Secret Manager의 `SCHOOLDOC_STUDENTS`는 학급 ID별 `boardId,token,students`를 담는다. 학생 UID별 `id`는 외부 학생 UUID, `code`는 Schooldoc에서 발급한 12자리 코드다. 외부 이름이 다르면 `externalName`으로 대조한다. 중복된 ID·코드, 누락과 명부 변경을 차단한다. 공개 API가 학생 ID를 응답하지 않으므로 최초 ID와 코드의 실제 대응은 연결 전에 검증해야 한다. 동명이인도 이름으로 대체 연결하지 않는다.
+3. 학생은 `class-missions-public`의 `view`로 조회한다. `mark` 전에 권한·명부·과제 상태를 다시 확인하고 처리 후 반환 상태를 검사한다. 전송에는 Schooldoc 전용 코드와 보드 토큰을 쓴다. 접속 카드, 학생 이름, 브라우저의 공통 토큰이 필요 없다.
+4. `SCHOOLDOC_TEACHERS`에 학급 ID별 `teacherUid,boardId,accessToken,expiresAt`를 분리한다. 만료 시각은 밀리초다. 이 값은 Schooldoc 소유 교사의 짧은 세션을 전제로 하며 자동 발급·갱신은 연결되지 않았다. 교사 인증 없이는 편집을 열지 않는다. 교사 API `class-missions-admin`의 `list`에서 허용 보드만 추리고 `saveMission`에 원본 버전을 보낸다. 새 과제는 학급 전체에 공개하고 수정은 기존 대상과 확인 방식을 유지한다. 충돌과 저장 불확실 시 재조회하며 자동 재전송하지 않는다.
+5. 서버와 테스트용 학급에서 조회·등록·수정·완료·취소를 확인한 뒤에만 `VITE_SCHOOLDOC_TEACHER_READY`를 켠다. 비밀 값은 Vite·Git·로그에 넣지 않는다. 현재 외부 인증과 실제 쓰기는 검증 전이다.
+
+## 이전 조사와 적용 이력
+
 작성일: 2026-10-30
 
 보완: 사용자가 제공한 GitHub 저장소의 `main`과 로컬 조사본 대조(2026-10-30)
@@ -10,7 +22,7 @@
 
 ## 1. 요청과 결론
 
-현재 우리 반 월드의 ‘오늘 할 일’ 장소는 `https://schooldoc-nine.vercel.app/s/missions/b98b324f-fedf-4f70-b259-e048159f69e5`로 같은 탭 이동한다. 목적지에서 마을로 돌아오려면 브라우저 뒤로가기에 의존한다. 사용자는 Schooldoc 기존 페이지를 유지하면서 마니또 도트 월드 안에 별도 화면을 만들고, 기존과 같은 학생·미션·완료 상태를 전달하는 방안을 우선 요청했다.
+현재 우리 반 월드의 ‘오늘 할 일’ 장소는 `https://schooldoc-nine.vercel.app/s/missions/{boardToken}`로 같은 탭 이동한다. 목적지에서 마을로 돌아오려면 브라우저 뒤로가기에 의존한다. 사용자는 Schooldoc 기존 페이지를 유지하면서 마니또 도트 월드 안에 별도 화면을 만들고, 기존과 같은 학생·미션·완료 상태를 전달하는 방안을 우선 요청했다.
 
 **권장안은 마니또 웹에 학생용 오늘 할 일 화면을 추가하고, Schooldoc의 기존 공개 함수 `class-missions-public`에 현재와 같은 입력·응답 의미로 요청하는 것이다.** Schooldoc의 `/s/missions/:token` 페이지와 서버·데이터는 수정하지 않는다. 월드의 페이지 이동 구조를 활용하면 명시적인 ‘마을로 돌아가기’ 동작과 기존 캐릭터 위치 복귀를 제공할 수 있다.
 
@@ -198,7 +210,7 @@ GitHub `main`의 코드가 현재 Vercel 프런트와 Supabase 함수에 배포�
 
 `schooldocMissionsApi.ts`는 기존 body·상태 의미를 유지하고 응답을 공개 필드만으로 검증한다. 잘못된 주소로의 신원 전송을 막고 쿠키·Firebase 토큰·referrer·영구 캐시를 전달하지 않는다. `schooldocMissionsConfig.ts`는 공개 기본값과 선택적인 `VITE_SCHOOLDOC_MISSIONS_API_URL`/`VITE_SCHOOLDOC_MISSIONS_TOKEN` override를 제공한다. 실제 요청 전 기존 `getStudentHome`으로 마니또 세션을 검증한다. 숨김/페이지 이탈/BFCache 복귀·언마운트에서 메모리 자격/응답을 폐기하고 늦은 응답 적용을 막는다.
 
-검증은 가상 client를 주입한 로컬 미리보기와 자동 계약/수명주기 검사로 수행했다. 자동 9개, 웹 빌드, 미리보기 별도 TypeScript 검사를 통과했다. IAB에서 1280·768·390·360·320px, 60개/100자 제목/1000자 설명, root 글자 크기 200% fixture, 조회·완료·취소·확인 대기·오류·불확실 저장 후 재조회·키보드 E/Enter/Tab·브라우저 뒤로/앞으로·월드 위치 복귀를 확인했다. 세부 증거와 아트 프롬프트는 [6개 관점 검토 기록](design-reviews/2026-10-30-today-tasks-page.md)에 남겼다.
+검증은 가상 client를 주입한 로컬 미리보기와 자동 계약/수명주기 검사로 수행했다. 자동 9개, 웹 빌드, 미리보기 별도 TypeScript 검사를 통과했다. IAB에서 1280·768·390·360·320px, 60개/100자 제목/1000자 설명, root 글자 크기 200% fixture, 조회·완료·취소·확인 대기·오류·불확실 저장 후 재조회·키보드 E/Enter/Tab·브라우저 뒤로/앞으로·월드 위치 복귀를 확인했다. 세부 증거와 아트 프롬프트는 [6개 관점 검토 기록](archive/2026-10/design-reviews/2026-10-30-today-tasks-page.md)에 남겼다.
 
 미확인: 실제 학생 자격에 의한 운영 Schooldoc 조회/저장과 양쪽 화면 결과 대조, 실제 Firebase 로그인/카드 무효화 통합, 화면 읽기 프로그램·실기기 터치·학생 이해도·브라우저 자체 zoom. 글자 확대는 preview root font 16→32px로 검증했다. IAB 새 탭 생성은 원래 문서의 visibility를 바꾸지 않아 실제 탭 숨김은 재현하지 못했으며, 해당 이벤트의 정리·abort는 자동 검사로 보호한다. 서비스 배포·Git 푸시는 수행하지 않았다.
 
@@ -226,7 +238,7 @@ GitHub `main`의 코드가 현재 Vercel 프런트와 Supabase 함수에 배포�
 - `web/src/main.tsx`
 - `web/src/firebase.ts`
 - `web/src/student-world.css`
-- `docs/design-reviews/2026-10-30-classroom-today-link.md`
+- `docs/archive/2026-10/design-reviews/2026-10-30-classroom-today-link.md`
 - `docs/experts/README.md` 및 여섯 프로파일·검토 양식
 - `AGENTS.md`, `docs/manitto-development-plan.md`, `docs/design-revision-plan.md`, `docs/firestore-schema.md`, `docs/functions-api.md`, `docs/work-log.md`
 
@@ -241,4 +253,22 @@ GitHub `main`의 코드가 현재 Vercel 프런트와 Supabase 함수에 배포�
 - `supabase/functions/_shared/classMissions.ts`
 - `supabase/functions/_shared/classMissionsServer.ts`
 - `supabase/migrations/202609270100_class_missions.sql`
-- `tests/e2e/class-missions.spec.ts`, `tests/server/classMissions.test.ts`
+- Schooldoc 저장소의 `tests/e2e/class-missions.spec.ts`, `tests/server/classMissions.test.ts`
+
+## 16. 2026-12-26 과제 연결 점검과 가상 학급 과제 관리
+
+이 절은 [W09·W12](workflow.md#작업-목록)의 로컬 구현 기준이다. 실제 Schooldoc 연결의 허용 범위(D4)와 교사 쓰기 권한(D5)은 미확정이다.
+
+### 학생 연결
+
+- 웹은 학생 홈 확인 후 `studentTasks({identity, missionId?, status?})`를 호출한다. 완료는 `reported`, 취소는 `unmarked`다. 학생이 대상 학급이나 다른 학생을 지정할 수 없다. 서버는 소속·카드 버전·활성 상태·등록 이름을 다시 확인한다. 명부 인원이 다르거나 정규화한 이름이 겹치면 연결하지 않는다.
+- 실제 연결에는 서버 전용 `classes/{classId}/taskConnections/schooldoc`의 승인된 매핑이 필요하다. 필드는 `enabled`, `classId`, 외부 표시명 `className`, 공개 경로 `endpoint`, 공개 보드 UUID `token`, 명부 확인값 `rosterFingerprint`다. 확인값은 문서 ID 오름차순의 학생별 [UID, 표시 이름] 배열에 기존 `inputFingerprint`를 적용한다. 시범 학급은 `tasks`와 `schooldoc`을 모두 허용하고 [전역 전송 설정](firestore-schema.md#승인-설정과-중지)에도 `schooldoc`이 있어야 한다. AI만 허용하거나 교사 승인을 철회하면 연결 정보를 반환하지 않는다. 매핑은 자동 생성하지 않는다.
+- 웹은 기존 공개 연결 설정과 서버 응답의 경로·보드가 일치할 때만 전송한다. 저장 전 공개 조회 결과의 학급·이름·미션 상태와 서버의 최신 허용 여부를 재확인한다. 저장 응답이 요청 결과와 맞지 않거나 시간 초과가 발생하면 재조회하도록 안내한다. 이 절차는 두 서비스 간 원자적 저장이나 외부 명부 자동 동기화를 보장하지 않는다. 매핑 승인 전 양쪽 명부와 외부 접근 범위를 확인해야 한다.
+
+### 가상 교사 과제
+
+`demo-manitto`와 Firestore 에뮬레이터가 함께 확인될 때만 `teacherDemoTasks({classId, task?})`를 사용한다. 담당 교사는 학급당 최대 60개를 등록·수정할 수 있다. `task`는 UUID, 제목, 설명, 마감일과 버전을 담는다. 같은 저장을 재시도하면 중복 없이 기존 결과를 받고, 버전 충돌 시 목록을 다시 불러온다.
+
+학급 아래의 `demoTasks/board`와 `demoTaskChecks/{uid}`는 서버 전용이다. 학생 화면은 이 학급의 과제와 본인 완료 상태만 표시한다. 가상 학급에서는 Schooldoc에 요청하지 않는다. 실제 서비스에서는 교사용 연결 상태만 안내한다. 기존 공개 학생 API로 교사용 관리 API를 대신 호출하지 않는다.
+
+[클라이언트 검사](../tests/schooldoc-missions.test.mjs)와 [가상 학급 통합 검사](../tests/tasks.integration.test.mjs)의 실행 결과 및 남은 확인은 [작업일지](work-log.md)를 따른다.

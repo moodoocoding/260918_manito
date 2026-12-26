@@ -52,7 +52,7 @@
 
 - 임시 preview 설정에 GET/HEAD의 정확한 `/teacher` 또는 `/teacher/` 하위 경로만 고정된 `http://localhost:5174`로 이동하는 302/no-store 미들웨어를 적용했다. 다른 경로·QA·포트는 보존한다. 경로와 쿼리가 그대로 유지되는 것을 HTTP 요청으로 확인했다. 저장소의 제품 코드·환경 파일·Auth 허용 도메인은 변경하지 않았다.
 - 이 채팅의 session46304만 종료하고 같은 cloud 고정 빌드를 독립 프로세스 PID47635로 제공한다. 5174 listener, localhost 앱200, 127.0.0.1 교사 진입302, QA200 및 기존 개발 프로젝트 포함/demo 미포함을 다시 확인했다. 이 시점 이후 추가 재시작은 하지 않는다.
-- 부모 채팅은 허용된 별도 브라우저 연결에서 localhost 실제 교사 입구의 제목·Google 버튼·teacher-entry-app·alert 없음까지 직접 확인하고 사용자에게 화면을 열어 두었다. 이 채팅은 부모가 저장한 `assets/teacher-login-live-localhost-5174.png`를 직접 열어 확인했다. Google 버튼/계정 입력/실제 인증 완료는 수행하지 않았다. 부모의 별도 반응형·키보드·가상 상태 QA는 `2026-10-30-teacher-login-world-alignment.md`의 후속 판정을 따른다.
+- 부모 채팅은 허용된 별도 브라우저 연결에서 localhost 실제 교사 입구의 제목·Google 버튼·teacher-entry-app·alert 없음까지 직접 확인하고 사용자에게 화면을 열어 두었다. 이 채팅은 부모가 저장한 `assets/teacher-login-live-localhost-5174.png`를 직접 열어 확인했다. Google 버튼/계정 입력/실제 인증 완료는 수행하지 않았다. 부모의 별도 반응형·키보드·가상 상태 QA는 [교사 로그인 화면 검토](../../../design-reviews/2026-10-30-teacher-login-world-alignment.md)의 후속 판정을 따른다.
 
 | 프로파일 | 추가 복구 후 개별 판단·근거 | 판정 |
 |---|---|---|

@@ -9,3 +9,8 @@ firestore-debug.log*
 ui-debug.log*
 *.local
 .DS_Store
+.env
+.env.*
+!.env.example
+.secret
+.secret.*

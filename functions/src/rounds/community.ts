@@ -61,7 +61,7 @@ export const updateRoundCommunity = onCall(async (request) => {
     const [classDoc, roundDoc, community, command] = await Promise.all([
       tx.get(classRef), tx.get(roundRef), tx.get(communityRef), tx.get(commandRef),
     ]);
-    assertClassTeacher(classDoc.data(), teacherUid);
+    await assertClassTeacher(classDoc.data(), teacherUid, "manitto", tx);
     if (command.exists) {
       assertSameCommand(command.data(), "updateRoundCommunity", teacherUid, fingerprint);
       return command.get("result") as {roundId: string; action: string};

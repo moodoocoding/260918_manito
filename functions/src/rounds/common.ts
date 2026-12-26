@@ -88,7 +88,7 @@ export async function requireTeacherRound(teacherUid: string, classId: string, r
   const classRef = db.doc(`classes/${classId}`);
   const roundRef = classRef.collection("rounds").doc(roundId);
   const [classDoc, roundDoc] = await Promise.all([classRef.get(), roundRef.get()]);
-  assertClassTeacher(classDoc.data(), teacherUid);
+  await assertClassTeacher(classDoc.data(), teacherUid, "manitto");
   if (!roundDoc.exists) throw new HttpsError("not-found", "회차를 찾지 못했어요.");
   return { classRef, roundRef, classDoc, roundDoc };
 }

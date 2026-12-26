@@ -1,3 +1,4 @@
+import { currentPolicy, pilotVersion, teacherReady } from "../shared/pilot.js";
 import { FieldValue } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { generateClassCode, isValidClassCode, normalizeCode } from "../auth/codes.js";
@@ -16,6 +17,7 @@ import {
 interface CreateClassResult {
   classId: string;
   classCode: string;
+  pendingApproval?: boolean;
 }
 
 export const createClass = onCall(
@@ -46,13 +48,16 @@ export const createClass = onCall(
 
     const classRef = db.collection("classes").doc();
     const classCodeRef = db.doc(`classCodes/${classCode}`);
-    const result = { classId: classRef.id, classCode };
 
     await db.runTransaction(async (transaction) => {
-      const [command, classCodeRecord] = await Promise.all([
+      const [teacher, policy, command, classCodeRecord] = await Promise.all([
+        transaction.get(db.doc(`teachers/${teacherUid}`)), currentPolicy(transaction),
         transaction.get(commandRef),
         transaction.get(classCodeRef),
       ]);
+      if (!teacherReady(teacher.data(),policy)) throw new HttpsError("permission-denied","교사 상태를 확인해 주세요.");
+      const pending = policy.mode === "pilot";
+      const result = {classId:classRef.id, classCode, ...(pending && {pendingApproval:true})};
       if (command.exists) {
         assertSameCommand(command.data(), "createClass", teacherUid, fingerprint);
         return;
@@ -69,6 +74,7 @@ export const createClass = onCall(
         schoolYear,
         gradeBand,
         ownerUid: teacherUid,
+        ...(pending && {pilot:{active:false,teacherUid,policyVersion:pilotVersion,services:[],pendingApproval:true}}),
         teacherUids: [teacherUid],
         status: "active",
         activeRoundId: null,
@@ -143,7 +149,7 @@ export const updateClassInfo = onCall(async (request) => {
     }
 
     const [classSnapshot, command, newCodeRecord] = await Promise.all(gets);
-    assertClassTeacher(classSnapshot.data(), teacherUid);
+    await assertClassTeacher(classSnapshot.data(), teacherUid, undefined, transaction);
     if (command.exists) {
       assertSameCommand(command.data(), "updateClassInfo", teacherUid, fingerprint);
       return command.get("result") as { classId: string; name: string; schoolYear: number; gradeBand: string; classCode: string };

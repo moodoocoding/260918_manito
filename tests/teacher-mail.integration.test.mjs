@@ -1,3 +1,4 @@
+import { virtualDevelopment } from "./virtual-policy.mjs";
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { initializeApp as initializeAdminApp } from "firebase-admin/app";
@@ -51,6 +52,7 @@ before(async () => {
   }
   const admin = initializeAdminApp({ projectId }, `teacher-mail-admin-${suffix}`);
   adminDb = getAdminFirestore(admin);
+  await virtualDevelopment(adminDb);
   adminAuth = getAdminAuth(admin);
   await Promise.all([
     adminDb.doc(`teachers/${teacherUid}`).set({ verificationStatus: "verified", displayName: "가상 담당 교사" }),

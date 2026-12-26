@@ -13,10 +13,10 @@
   - **범위 밖 항목**: 학생 배정 알고리즘, 쪽지·도움 요청 데이터 스키마, Firestore Security Rules 권한 범위 변경 없음.
 - 수행 주체·방식: 단일 AI 에이전트(Antigravity)가 `docs/experts/README.md` 및 6개 가상 전문가 프로파일(`WD-01`, `WD-02`, `UX-01`, `UX-02`, `UI-01`, `UI-02`) 기준으로 수행한 역할 기반 검토(실제 외부 인간 전문가 참여 아님).
 - 입력 자료:
-  - [`web/src/main.tsx`](file:///Users/taeho/Downloads/vibecoding/260918_%E1%84%86%E1%85%A1%E1%84%82%E1%85%B5%E1%84%84%E1%85%A9/web/src/main.tsx)
-  - [`web/src/TeacherRounds.tsx`](file:///Users/taeho/Downloads/vibecoding/260918_%E1%84%86%E1%85%A1%E1%84%82%E1%85%B5%E1%84%84%E1%85%A9/web/src/TeacherRounds.tsx)
-  - [`functions/src/classes/getClassAccessInfo.ts`](file:///Users/taeho/Downloads/vibecoding/260918_%E1%84%86%E1%85%A1%E1%84%82%E1%85%B5%E1%84%84%E1%85%A9/functions/src/classes/getClassAccessInfo.ts)
-  - [`firestore.rules`](file:///Users/taeho/Downloads/vibecoding/260918_%E1%84%86%E1%85%A1%E1%84%82%E1%85%B5%E1%84%84%E1%85%A9/firestore.rules)
+  - [`web/src/main.tsx`](../../../../web/src/main.tsx)
+  - [`web/src/TeacherRounds.tsx`](../../../../web/src/TeacherRounds.tsx)
+  - [`functions/src/classes/getClassAccessInfo.ts`](../../../../functions/src/classes/getClassAccessInfo.ts)
+  - [`firestore.rules`](../../../../firestore.rules)
 - 검토 단계: 사전 설계 및 구현 후 재검토
 
 ## 사용자와 설계안
@@ -55,9 +55,9 @@
 
 | ID · 심각도 | 위치·발생 조건·문제 | 휴리스틱/근거·사용자 영향 | 수정안 | 담당 역할·처리 시점 | 확인 방법·결과 |
 |---|---|---|---|---|---|
-| CLS-01 · P1 (중대) | [`web/src/main.tsx`](file:///Users/taeho/Downloads/vibecoding/260918_%E1%84%86%E1%85%A1%E1%84%82%E1%85%B5%E1%84%84%E1%85%A9/web/src/main.tsx) `selectClass`: 학급 카드 클릭 시 `getClassAccessInfo`와 `getDocs(members)`가 순차 완료될 때까지 화면 전환이 블로킹되어 2~5초간 무응답처럼 보임 | H1(상태 가시성)·H7(사용 효율성): 교사가 학급을 클릭해도 아무 반응이 없어 재클릭하거나 오류로 인식함 | 1) `listClasses`에서 `classCode`를 함께 반환하고, 2) `selectClass`는 `classes`의 캐시 정보로 **클릭 즉시(0ms) 화면 전환(`setSelected`, `setTeacherPage`)** 후 명단·코드를 병렬 조회하며, 3) 명단 로드 전 인원수는 `selected.memberCount`를 표시 | UX-01·UI-01 / 즉시 구현 | 빌드·단위 테스트 및 학급 전환 흐름 검증 |
-| CLS-02 · P2 (보통) | [`web/src/TeacherRounds.tsx`](file:///Users/taeho/Downloads/vibecoding/260918_%E1%84%86%E1%85%A1%E1%84%82%E1%85%B5%E1%84%84%E1%85%A9/web/src/TeacherRounds.tsx) `load`: 시즌 목록 로딩 중(`roundsLoading`) 상태가 없어 로딩 동안 `"현재 진행 중인 시즌이 없어요"`가 먼저 표시되고, `listRounds` Cloud Function 콜드 스타트로 조회가 지연됨 | H1(상태 가시성)·UX-02: 진행 중인 시즌이 있는데도 잠시 “시즌 없음”으로 보여 혼란을 줌 | 1) 교사 권한으로 허용된 Firestore `classes/{classId}/rounds` 직접 조회를 우선 수행(실패 시 `listRounds` 폴백)해 응답 속도를 높이고, 2) `roundsLoading` 동안 `"시즌 정보를 확인하고 있어요…"` 배너를 표시 | UX-02·WD-01 / 즉시 구현 | `TeacherRounds` 초기 로딩 상태 및 폴백 검증 |
-| CLS-03 · P2 (보통) | [`web/src/TeacherRounds.tsx`](file:///Users/taeho/Downloads/vibecoding/260918_%E1%84%86%E1%85%A1%E1%84%82%E1%85%B5%E1%84%84%E1%85%A9/web/src/TeacherRounds.tsx) `loadCatalog`: 학급 진입(`overview`) 즉시 시즌 생성 3단계에서만 쓰이는 `getMissionCatalog` Cloud Function을 무조건 호출함 | H7(효율성): 불필요한 초기 네트워크·콜드 스타트 경쟁 유발 | `view === "rounds" && creating`일 때만 `getMissionCatalog`를 지연 호출하고 학급·학년군별로 캐시 | UX-01 / 즉시 구현 | 코드 경로 및 빌드 검증 |
+| CLS-01 · P1 (중대) | [`web/src/main.tsx`](../../../../web/src/main.tsx) `selectClass`: 학급 카드 클릭 시 `getClassAccessInfo`와 `getDocs(members)`가 순차 완료될 때까지 화면 전환이 블로킹되어 2~5초간 무응답처럼 보임 | H1(상태 가시성)·H7(사용 효율성): 교사가 학급을 클릭해도 아무 반응이 없어 재클릭하거나 오류로 인식함 | 1) `listClasses`에서 `classCode`를 함께 반환하고, 2) `selectClass`는 `classes`의 캐시 정보로 **클릭 즉시(0ms) 화면 전환(`setSelected`, `setTeacherPage`)** 후 명단·코드를 병렬 조회하며, 3) 명단 로드 전 인원수는 `selected.memberCount`를 표시 | UX-01·UI-01 / 즉시 구현 | 빌드·단위 테스트 및 학급 전환 흐름 검증 |
+| CLS-02 · P2 (보통) | [`web/src/TeacherRounds.tsx`](../../../../web/src/TeacherRounds.tsx) `load`: 시즌 목록 로딩 중(`roundsLoading`) 상태가 없어 로딩 동안 `"현재 진행 중인 시즌이 없어요"`가 먼저 표시되고, `listRounds` Cloud Function 콜드 스타트로 조회가 지연됨 | H1(상태 가시성)·UX-02: 진행 중인 시즌이 있는데도 잠시 “시즌 없음”으로 보여 혼란을 줌 | 1) 교사 권한으로 허용된 Firestore `classes/{classId}/rounds` 직접 조회를 우선 수행(실패 시 `listRounds` 폴백)해 응답 속도를 높이고, 2) `roundsLoading` 동안 `"시즌 정보를 확인하고 있어요…"` 배너를 표시 | UX-02·WD-01 / 즉시 구현 | `TeacherRounds` 초기 로딩 상태 및 폴백 검증 |
+| CLS-03 · P2 (보통) | [`web/src/TeacherRounds.tsx`](../../../../web/src/TeacherRounds.tsx) `loadCatalog`: 학급 진입(`overview`) 즉시 시즌 생성 3단계에서만 쓰이는 `getMissionCatalog` Cloud Function을 무조건 호출함 | H7(효율성): 불필요한 초기 네트워크·콜드 스타트 경쟁 유발 | `view === "rounds" && creating`일 때만 `getMissionCatalog`를 지연 호출하고 학급·학년군별로 캐시 | UX-01 / 즉시 구현 | 코드 경로 및 빌드 검증 |
 
 - 의견 차이와 선택 이유: 의견 충돌 없음. 보안 규칙(`firestore.rules`)을 변경하지 않고 이미 허용된 교사 읽기 경로와 캐시 데이터를 활용해 체감 전환 시간을 0초로 단축하는 안에 6개 역할 모두 동의함.
 - 수정 후 6개 관점 재판정: 6개 관점 모두 **통과** (미해결 P0·P1 없음).
@@ -82,4 +82,4 @@
 
 - 완료 판정: **통과** (P0·P1·P2 모두 해결)
 - 잔여 문제·미확인 항목·다음 조치: 배포 후 실제 브라우저에서 학급 클릭 체감 속도 확인
-- 작업일지 및 관련 변경 링크: [`docs/work-log.md`](file:///Users/taeho/Downloads/vibecoding/260918_%E1%84%86%E1%85%A1%E1%84%82%E1%85%B5%E1%84%84%E1%85%A9/docs/work-log.md)
+- 작업일지 및 관련 변경 링크: [`docs/work-log.md`](../work-log.md)

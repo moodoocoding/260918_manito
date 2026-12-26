@@ -39,3 +39,12 @@ test("legacy safety and unknown class subpages retain the selected class", () =>
 test("a student path cannot be interpreted as a teacher class deep link", () => {
   assert.deepEqual(teacherLocation("/student/classes/example/status"), { classId: null, page: "classes" });
 });
+
+test("teacher management of mailbox, board and tasks stays closed by default and opens for the emulator", async () => {
+  const local = outputText.replaceAll("import.meta.env", "({ VITE_USE_EMULATORS: 'true' })");
+  const demo = await import(`data:text/javascript;base64,${Buffer.from(local).toString("base64")}`);
+  for (const id of ["teacher-mailbox", "class-board", "today-tasks"]) {
+    assert.equal(teacherServiceCatalog.find((service) => service.id === id).operational, false);
+    assert.equal(demo.teacherServiceCatalog.find((service) => service.id === id).operational, true);
+  }
+});

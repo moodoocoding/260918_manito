@@ -90,8 +90,8 @@ export async function studentLogin(classCode: string, cardCode: string, remember
   await setPersistence(auth, persistenceMode);
   const normalizedClassCode = classCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
   const normalizedCardCode = cardCode.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
-  const result = await call<{ classCode: string; cardCode: string }, { customToken: string }>(
-    "loginStudent", { classCode: normalizedClassCode, cardCode: normalizedCardCode });
+  const result = await call<{ classCode: string; cardCode: string; pilotVersion: string }, { customToken: string }>(
+    "loginStudent", { classCode: normalizedClassCode, cardCode: normalizedCardCode, pilotVersion: "v1" });
   await signInWithCustomToken(auth, result.customToken);
 }
 

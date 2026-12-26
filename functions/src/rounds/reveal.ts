@@ -22,7 +22,7 @@ export const stopRoundParticipation = onCall(async (request) => {
     const [classDoc, round, participant, command] = await Promise.all([
       tx.get(classRef), tx.get(roundRef), tx.get(participantRef), tx.get(commandRef),
     ]);
-    assertClassTeacher(classDoc.data(), teacherUid);
+    await assertClassTeacher(classDoc.data(), teacherUid, "manitto", tx);
     if (command.exists) {
       assertSameCommand(command.data(), "stopRoundParticipation", teacherUid, fingerprint);
       return { studentUid, status: "stopped" };
@@ -57,7 +57,7 @@ export const revealRound = onCall(async (request) => {
       tx.get(classRef.collection("members")),
       tx.get(classRef.collection("teacherMailSecrets").where("kind", "==", "report").where("status", "==", "received").limit(1)),
     ]);
-    assertClassTeacher(classDoc.data(), teacherUid);
+    await assertClassTeacher(classDoc.data(), teacherUid, "manitto", tx);
     if (command.exists) {
       assertSameCommand(command.data(), "revealRound", teacherUid, fingerprint);
       return { roundId, status: "revealed" };
@@ -177,7 +177,7 @@ export const copyRoundSettings = onCall(async (request) => {
       tx.get(classRef), tx.get(classRef.collection("rounds").doc(sourceRoundId)),
       tx.get(sourceSettingsRef), tx.get(commandRef),
     ]);
-    assertClassTeacher(classDoc.data(), teacherUid);
+    await assertClassTeacher(classDoc.data(), teacherUid, "manitto", tx);
     if (command.exists) {
       assertSameCommand(command.data(), "copyRoundSettings", teacherUid, fingerprint);
       return command.get("result") as { roundId: string };

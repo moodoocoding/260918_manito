@@ -1,3 +1,4 @@
+import { virtualDevelopment } from "./virtual-policy.mjs";
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { initializeApp as initializeAdminApp } from "firebase-admin/app";
@@ -51,6 +52,7 @@ function roundInput(classId, ids, title, excludedPairs=[]) {
     allowFreeTextMessages:true, requestId:rid()};
 }
 before(async () => {
+  await virtualDevelopment(adminDb);
   for (const id of [uid, otherUid]) {
     await adminAuth.createUser({uid:id, email:`${id}@example.test`});
     await adminAuth.setCustomUserClaims(id, {role:"teacher", teacherVerified:true});
@@ -311,13 +313,17 @@ test("four students complete two isolated rounds with review, help, reveal and h
     {code:"functions/permission-denied"});
   await assert.rejects(teacher.call("reviewMessage",{classId,roundId,messageId:free.messageId,
     decision:"approve",requestId:rid()}),{code:"functions/failed-precondition"});
-  await receiver0.call("createHelpRequest", {category:"message",messageId:firstMsg.messageId,requestId:rid()});
+  const alerts=adminDb.collection(`classes/${classId}/reportAlerts`);
+  const alertCount=(await alerts.get()).size;
+  const {helpId}=await receiver0.call("createHelpRequest", {category:"message",messageId:firstMsg.messageId,requestId:rid()});
+  assert.equal((await alerts.doc(helpId).get()).get("status"),"pending");
   const reported = await teacher.call("getMessageForReview",{classId,roundId,messageId:firstMsg.messageId});
   assert.equal(reported.senderUid,ids[0]);
   assert.equal(reported.text,"오늘도 응원해!");
   await assert.rejects(other.call("getMessageForReview",{classId,roundId,messageId:firstMsg.messageId}),
     {code:"functions/permission-denied"});
   await receiver0.call("createHelpRequest", {category:"uncomfortable",note:"선생님과 이야기하고 싶어요.",requestId:rid()});
+  assert.equal((await alerts.get()).size,alertCount+1);
   await teacher.call("changeRoundStatus",{classId,roundId,action:"pause",requestId:rid()});
   await assert.rejects(students[2].call("sendMessage", {kind:"preset",text:"고마워!",requestId:rid()}),
     {code:"functions/failed-precondition"});
@@ -333,6 +339,14 @@ test("four students complete two isolated rounds with review, help, reveal and h
   const helps = (await teacher.call("getTeacherRoundOverview",{classId,roundId})).helps;
   for (const help of helps) await teacher.call("resolveHelpRequest",{classId,roundId,helpId:help.helpId,
     resolution:"학생과 직접 이야기함",requestId:rid()});
+  const pending = adminDb.collection(`classes/${classId}/rounds/${roundId}/messageSecrets`).doc();
+  await pending.set({kind:"free", status:"pending", senderUid:ids[0], receiverUid:ids[1], text:"가상 검토 대기"});
+  await assert.rejects(teacher.call("revealRound",{classId,roundId,requestId:rid()}),
+    {code:"functions/failed-precondition"});
+  const sentCopy = adminDb.doc(`classes/${classId}/rounds/${roundId}/studentData/${ids[0]}/sentMessages/${pending.id}`);
+  await sentCopy.set({status:"pending"});
+  await teacher.call("reviewMessage",{classId,roundId,messageId:pending.id,decision:"reject",requestId:rid()});
+  assert.equal((await sentCopy.get()).get("status"),"rejected");
   await teacher.call("revealRound",{classId,roundId,requestId:rid()});
   assert.equal((await adminDb.doc(`classes/${classId}`).get()).get("activeRoundId"),null);
   assert.equal((await students[0].call("getStudentHome",null)).round.status,"revealed");
@@ -362,7 +376,16 @@ test("four students complete two isolated rounds with review, help, reveal and h
   const ready2 = await teacher.call("prepareRound",{classId,roundId:second.roundId});
   await teacher.call("startRound",{classId,roundId:second.roundId,
     rosterVersion:ready2.rosterVersion,requestId:rid()});
-  assert.equal((await students[0].call("getStudentActivity",{roundId:second.roundId})).missions.length,1);
+  const relogin = await students[0].call("loginStudent",{classCode,cardCode:cards[0].cardCode});
+  await signInWithCustomToken(students[0].auth,relogin.customToken);
+  const next = await students[0].call("getStudentActivity",{roundId:second.roundId});
+  assert.equal(next.missions.length,1);
+  assert.equal(next.missions[0].status,"todo");
+  assert.equal(next.reflectionText,null);
+  assert.equal(next.thankYouSent,false);
+  assert.deepEqual(next.inbox,[]);
+  assert.deepEqual(next.sent,[]);
+  assert.deepEqual(next.help,[]);
   await teacher.call("changeRoundStatus",{classId,roundId,action:"archive",requestId:rid()});
   assert.equal((await adminDb.doc(`classes/${classId}`).get()).get("activeRoundId"),second.roundId);
   assert.equal((await students[0].call("getStudentActivity",{roundId})).roundId,roundId);
@@ -379,8 +402,18 @@ test("four students complete two isolated rounds with review, help, reveal and h
     {code:"functions/invalid-argument"});
   await assert.rejects(teacher.call("deleteClassData", {classId,requestId:rid()}),
     {code:"functions/failed-precondition"});
+  const stopped = ids[3];
+  const receiver = students[ids.indexOf(assignments2.find(a => a.giverUid === stopped).receiverUid)];
+  const giver = students[ids.indexOf(assignments2.find(a => a.receiverUid === stopped).giverUid)];
+  await teacher.call("stopRoundParticipation",{classId,roundId:second.roundId,studentUid:stopped,requestId:rid()});
+  await assert.rejects(students[3].call("getStudentActivity",{roundId:second.roundId}),
+    {code:"functions/permission-denied"});
   await teacher.call("changeRoundStatus", {classId,roundId:second.roundId,action:"end",requestId:rid()});
   await teacher.call("revealRound", {classId,roundId:second.roundId,requestId:rid()});
+  assert.equal((await receiver.call("getStudentActivity",{roundId:second.roundId})).incomingDisplayName,null);
+  assert.equal((await giver.call("getStudentActivity",{roundId:second.roundId})).targetDisplayName,null);
+  await assert.rejects(receiver.call("sendThankYou",{text:"고마워!",requestId:rid()}),
+    {code:"functions/failed-precondition"});
   await teacher.call("changeRoundStatus", {classId,roundId:second.roundId,action:"archive",requestId:rid()});
   assert.equal((await teacher.call("deleteClassData", {classId,requestId:rid()})).status,"complete");
   assert.equal((await adminDb.doc(`classes/${classId}`).get()).exists,false);

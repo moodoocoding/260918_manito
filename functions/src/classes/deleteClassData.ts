@@ -1,3 +1,4 @@
+import { assertCurrentAccess } from "../shared/pilot.js";
 import { FieldValue } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { auth, db } from "../shared/firebase.js";
@@ -23,6 +24,7 @@ export const deleteClassData = onCall({ timeoutSeconds: 540, memory: "512MiB" },
     if (!classDoc.exists || classDoc.get("ownerUid") !== teacherUid || classDoc.get("status") !== "active") {
       throw new HttpsError("permission-denied", "이 학급의 삭제 권한이 없어요.");
     }
+    await assertCurrentAccess(classDoc.data(), undefined, teacherUid);
     if (classDoc.get("activeRoundId") !== null
       || rounds.docs.some((doc) => !["archived", "cancelled"].includes(doc.get("status")))) {
       throw new HttpsError("failed-precondition", "모든 회차를 보관하거나 취소한 뒤 삭제할 수 있어요.");
@@ -36,6 +38,7 @@ export const deleteClassData = onCall({ timeoutSeconds: 540, memory: "512MiB" },
         tx.get(classRef), tx.get(jobRef), tx.get(classRef.collection("rounds")),
       ]);
       if (currentJob.exists) return;
+      await assertCurrentAccess(currentClass.data(), tx, teacherUid);
       if (currentClass.get("ownerUid") !== teacherUid || currentClass.get("status") !== "active"
         || currentClass.get("activeRoundId") !== null
         || currentClass.get("memberCount") !== members.size
@@ -57,7 +60,10 @@ export const deleteClassData = onCall({ timeoutSeconds: 540, memory: "512MiB" },
       if (error.code !== "auth/user-not-found") throw error;
     });
   }
+  // Remove only outbox records created for this class. It cannot recall a delivered email.
+  const alerts = await classRef.collection("reportAlerts").get();
   const externalRefs = [
+    ...alerts.docs.map(alert=>db.doc(`mail/${alert.id}`)),
     ...job.studentUids.map((uid) => db.doc(`studentCredentials/${uid}`)),
     ...job.lookupDigests.map((digest) => db.doc(`studentCredentialLookups/${digest}`)),
     ...job.classCodes.map((code) => db.doc(`classCodes/${code}`)),

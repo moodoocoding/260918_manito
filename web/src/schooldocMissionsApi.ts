@@ -16,6 +16,9 @@ export type SchooldocMissionsClient = {
   mark: (identity: string, missionId: string, status: "reported" | "unmarked", signal: AbortSignal) => Promise<SchooldocMissionView>;
 };
 export type SchooldocMissionsConfig = { endpoint: string; token: string };
+type TaskMark = { missionId: string; status: "reported" | "unmarked" };
+type LinkedTasks = ({kind: "schooldoc"; className: string} & SchooldocMissionsConfig)
+  | {kind: "demo" | "linked"; view: SchooldocMissionView};
 
 export class SchooldocMissionsError extends Error {
   constructor(message: string, readonly uncertain = false, readonly status = 0) {
@@ -126,6 +129,61 @@ export function createSchooldocMissionsClient(config: SchooldocMissionsConfig, f
       clearTimeout(timeout);
       signal.removeEventListener("abort", cancel);
     }
+  }
+  return {
+    view: (identity, signal) => request(identity, signal),
+    mark: (identity, missionId, status, signal) => request(identity, signal, { missionId, status }),
+  };
+}
+
+// The Firebase session and roster are checked again for every view, mark and cancellation.
+export function connectedTaskClient(
+  resolve: (input: {identity: string} & Partial<TaskMark>) => Promise<LinkedTasks>,
+  config: SchooldocMissionsConfig | null, fetcher: typeof fetch = fetch,
+): SchooldocMissionsClient {
+  const external = config && createSchooldocMissionsClient(config, fetcher);
+  async function request(identity: string, signal: AbortSignal, command?: TaskMark) {
+    signal.throwIfAborted();
+    const authorize = async () => {
+      try {
+        const result = await resolve({ identity, ...command });
+        signal.throwIfAborted();
+        return result;
+      } catch {
+        signal.throwIfAborted();
+        throw new SchooldocMissionsError("우리 반 과제 연결을 확인하지 못했어요. 선생님께 알려 주세요.", Boolean(command));
+      }
+    };
+    const link = await authorize();
+    const mismatch = () => new SchooldocMissionsError("과제의 학급 또는 이름이 달라요. 선생님께 알려 주세요.", Boolean(command));
+    if ((link.kind === "demo" || link.kind === "linked") && !external) {
+      const view = parseSchooldocMissionView(link.view);
+      if (view.studentName !== identity) throw mismatch();
+      return view;
+    }
+    if (link.kind !== "schooldoc" || !external || !config || link.endpoint !== config.endpoint
+      || link.token !== config.token || !link.className) throw mismatch();
+    const verify = (view: SchooldocMissionView) => {
+      signal.throwIfAborted();
+      if (view.className !== link.className || view.studentName !== identity) throw mismatch();
+      return view;
+    };
+    const before = verify(await external.view(identity, signal));
+    if (!command) return before;
+    const mission = before.missions.find((item) => item.id === command.missionId);
+    if (!mission || mission.status !== "open" || (command.status === "reported" ? mission.check !== "unmarked"
+      : mission.check !== "reported" && mission.check !== "pending")) {
+      throw new SchooldocMissionsError("미션 상태가 바뀌었어요. 새로고침해 주세요.");
+    }
+    const current = await authorize();
+    if (current.kind !== "schooldoc" || current.endpoint !== link.endpoint
+      || current.token !== link.token || current.className !== link.className) throw mismatch();
+    const saved = verify(await external.mark(identity, mission.id, command.status, signal));
+    const check = saved.missions.find(item => item.id === mission.id)?.check;
+    if (command.status === "unmarked" ? check !== "unmarked" : check !== "pending" && check !== "reported" && check !== "confirmed") {
+      throw new SchooldocMissionsError("저장 결과를 다시 확인해 주세요.",true);
+    }
+    return saved;
   }
   return {
     view: (identity, signal) => request(identity, signal),

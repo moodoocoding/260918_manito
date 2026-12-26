@@ -1,0 +1,66 @@
+import { virtualDevelopment } from "./virtual-policy.mjs";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { test } from "node:test";
+import { db } from "../functions/lib/shared/firebase.js";
+import { getStudentClassNotice, getTeacherClassBoard, updateClassNotice } from "../functions/lib/classes/classBoard.js";
+
+test("class notices keep drafts, old season notices and other classes private across concurrent edits", async (t) => {
+  assert.match(process.env.FIRESTORE_EMULATOR_HOST ?? "", /^(localhost|127\.0\.0\.1):\d+$/);
+  const owner = randomUUID();
+  await virtualDevelopment(db);
+  const outsider = randomUUID();
+  const classId = randomUUID();
+  const otherId = randomUUID();
+  const teacher = uid => ({ uid, token: { firebase: { sign_in_provider: "google.com" }, role: "teacher", teacherVerified: true } });
+  const student = id => ({ uid: "member", token: { role: "student",pilotVersion:"v1", memberId: "member", classId: id, sessionVersion: 1 } });
+  const read = (id = classId) => getStudentClassNotice.run({ auth: student(id), data: null });
+  const board = (uid = owner) => getTeacherClassBoard.run({ auth: teacher(uid), data: { classId } });
+  const update = (data, uid = owner) => updateClassNotice.run({ auth: teacher(uid), data: { classId, requestId: randomUUID(), ...data } });
+  const classRef = db.doc(`classes/${classId}`);
+  const oldNotice = classRef.collection("roundCommunity").doc("old-season");
+  t.after(async () => {
+    await Promise.all([classId, otherId].map(id => db.recursiveDelete(db.doc(`classes/${id}`))));
+    await Promise.all([owner, outsider].map(uid => db.doc(`teachers/${uid}`).delete()));
+  });
+  for (const [id, uid] of [[classId, owner], [otherId, outsider]]) {
+    await db.doc(`teachers/${uid}`).set({ verificationStatus: "verified", pilotApproved:true });
+    await db.doc(`classes/${id}`).set({ status: "active", schoolYear:new Date().getUTCFullYear(), teacherUids: [uid] });
+    await db.doc(`classes/${id}/members/member`).set({ accessStatus: "active", sessionVersion: 1 });
+  }
+  await oldNotice.set({ postedText: "지난 시즌 안내" });
+  assert.deepEqual(await board(), { version: 0, draftText: "", postedText: null });
+  await assert.rejects(board(outsider), { code: "permission-denied" });
+  const save = { action: "save", version: 0, text: "공개 전", requestId: randomUUID() };
+  await assert.rejects(update(save, outsider), { code: "permission-denied" });
+  await assert.rejects(update({ ...save, text: "https://example.invalid" }), { code: "invalid-argument" });
+  const [first, repeated] = await Promise.all([update(save), update(save)]);
+  assert.deepEqual(first, { version: 1, action: "save" });
+  assert.deepEqual(repeated, first);
+  await assert.rejects(update({ ...save, text: "다른 요청" }), { code: "already-exists" });
+  assert.deepEqual(await read(), { postedText: null });
+  assert.equal((await board()).draftText, "공개 전");
+  await update({ action: "publish", version: 1, text: "첫 공지" });
+  await update({ action: "save", version: 2, text: "수정 중" });
+  assert.deepEqual(await read(), { postedText: "첫 공지" });
+  assert.deepEqual(await read(otherId), { postedText: null });
+  await assert.rejects(getStudentClassNotice.run({ auth: student(otherId), data: { classId } }), { code: "invalid-argument" });
+  await assert.rejects(update({ action: "publish", version: 2, text: "오래된 내용" }), { code: "failed-precondition" });
+  await update({ action: "publish", version: 3, text: "새 공지" });
+  assert.deepEqual(await read(), { postedText: "새 공지" });
+  await update({ action: "unpublish", version: 4 });
+  assert.deepEqual(await read(), { postedText: null });
+  assert.deepEqual(await board(), { version: 5, draftText: "새 공지", postedText: null });
+  assert.deepEqual((await oldNotice.get()).data(), { postedText: "지난 시즌 안내" });
+  const pilot = { active: true, policyVersion: "v1", teacherUid: owner, services: ["balance"] };
+  await classRef.update({ pilot });
+  await assert.rejects(read(), { code: "permission-denied" });
+  await assert.rejects(board(), { code: "permission-denied" });
+  await assert.rejects(update(save), { code: "permission-denied" });
+  await classRef.update({ pilot: { ...pilot, services: ["board"] } });
+  assert.deepEqual(await read(), { postedText: null });
+  await classRef.collection("members").doc("member").update({ sessionVersion: 2 });
+  await assert.rejects(read(), { code: "permission-denied" });
+  await classRef.update({ teacherUids: [outsider], pilot: { ...pilot, services: ["board"], teacherUid: outsider } });
+  await assert.rejects(update(save), { code: "permission-denied" });
+});

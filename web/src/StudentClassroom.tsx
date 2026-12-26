@@ -29,7 +29,7 @@ const interactionRange = 6;
 
 export function StudentClassroom({ className, onNavigate, initialPosition = 8, onPositionChange, onExit }: {
   className: string;
-  onNavigate: (page: StudentDestination) => void;
+  onNavigate: (page: StudentDestination | "help") => void;
   initialPosition?: number;
   onPositionChange?: (position: number) => void;
   onExit?: () => void;
@@ -109,6 +109,10 @@ export function StudentClassroom({ className, onNavigate, initialPosition = 8, o
         <h1 className="student-page-title" tabIndex={-1}>우리 반 월드</h1>
         <p>오늘은 어디로 가 볼까요?</p>
       </div>
+      <div className="world-session-actions">
+        <button type="button" className="small" onClick={() => onNavigate("help")}>선생님 도움</button>
+        {onExit && <button type="button" className="small outline" onClick={onExit}>활동 마치기</button>}
+      </div>
     </header>
 
     <section className="classroom-map" aria-label="우리 반 도트 마을 지도">
@@ -169,7 +173,6 @@ export function StudentClassroom({ className, onNavigate, initialPosition = 8, o
         </div>
       </div>
       <p className="classroom-access-note">길이나 먼 건물을 클릭하면 그곳으로 걸어가요. 방향 버튼은 누르고 있으면 계속 이동해요.</p>
-      {onExit && <div className="world-session-actions"><button type="button" className="small outline" onClick={onExit}>활동 마치기</button></div>}
     </section>
   </div>;
 }

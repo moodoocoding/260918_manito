@@ -1,3 +1,4 @@
+import { hasPilotAccess, pilotTeacherVerified, pilotVersion } from "../shared/pilot.js";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import {
@@ -77,7 +78,7 @@ export const loginStudent = onCall(
     const classCodeRef = db.doc(`classCodes/${classCode}`);
     // A rotation can happen while scrypt runs. Commit the login only if the
     // credential, lookup, class and member still describe the card we checked.
-    const sessionVersion = await db.runTransaction(async (transaction) => {
+    const claims = await db.runTransaction(async (transaction) => {
       const [currentCode, currentLookup, currentCredential, classSnapshot, memberSnapshot] =
         await Promise.all([
           transaction.get(classCodeRef),
@@ -96,6 +97,8 @@ export const loginStudent = onCall(
         || currentCredential.get("secretSalt") !== credential.get("secretSalt")
         || currentCredential.get("codeVersion") !== credential.get("codeVersion")
         || !classSnapshot.exists || classSnapshot.get("status") !== "active"
+        || (classSnapshot.get("pilot") && input.pilotVersion !== pilotVersion)
+        || !hasPilotAccess(classSnapshot.data()) || !await pilotTeacherVerified(classSnapshot.data(), transaction)
         || !memberSnapshot.exists || memberSnapshot.get("accessStatus") !== "active"
         || memberSnapshot.get("sessionVersion") !== currentCredential.get("sessionVersion")
       ) throw invalidLogin();
@@ -109,13 +112,16 @@ export const loginStudent = onCall(
         updatedAt: FieldValue.serverTimestamp(),
       });
       transaction.update(memberRef, { lastLoginAt: FieldValue.serverTimestamp() });
-      return Number(memberSnapshot.get("sessionVersion"));
+      return {
+        sessionVersion: Number(memberSnapshot.get("sessionVersion")),
+        ...(classSnapshot.get("pilot") && {pilotVersion}),
+      };
     });
     const customToken = await auth.createCustomToken(studentUid, {
       role: "student",
       classId,
       memberId: studentUid,
-      sessionVersion,
+      ...claims,
     });
     return { customToken, classId };
   },

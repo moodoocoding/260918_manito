@@ -25,7 +25,7 @@ export const setStudentAccess = onCall( async (request) => {
       transaction.get(classRef), transaction.get(memberRef),
       transaction.get(credentialRef), transaction.get(commandRef),
     ]);
-    assertClassTeacher(classSnapshot.data(), teacherUid);
+    await assertClassTeacher(classSnapshot.data(), teacherUid, undefined, transaction);
     if (command.exists) {
       assertSameCommand(command.data(), "setStudentAccess", teacherUid, fingerprint);
       return command.get("result") as { studentUid: string; status: string };
@@ -75,7 +75,7 @@ export const updateStudentName = onCall(async (request) => {
     const [classSnapshot, member, command] = await Promise.all([
       transaction.get(classRef), transaction.get(memberRef), transaction.get(commandRef),
     ]);
-    assertClassTeacher(classSnapshot.data(), teacherUid);
+    await assertClassTeacher(classSnapshot.data(), teacherUid, undefined, transaction);
     if (command.exists) {
       assertSameCommand(command.data(), "updateStudentName", teacherUid, fingerprint);
       return command.get("result") as { studentUid: string; displayName: string };
@@ -119,7 +119,7 @@ export const removeStudentMember = onCall(async (request) => {
       transaction.get(classRef.collection("rounds")),
       transaction.get(classRef.collection("roundSettings")),
     ]);
-    assertClassTeacher(classSnapshot.data(), teacherUid);
+    await assertClassTeacher(classSnapshot.data(), teacherUid, undefined, transaction);
     if (command.exists) {
       assertSameCommand(command.data(), "removeStudentMember", teacherUid, fingerprint);
       return command.get("result") as { studentUid: string; status: string };

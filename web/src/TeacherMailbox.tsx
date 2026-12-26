@@ -26,7 +26,7 @@ const dateLabel = (value: string) => {
   }).format(date);
 };
 
-export function TeacherMailbox({ classId, api = defaultApi }: { classId: string; api?: TeacherMailboxApi }) {
+export function TeacherMailbox({ classId, api = defaultApi, reportsOnly = false }: { classId: string; api?: TeacherMailboxApi; reportsOnly?: boolean }) {
   const [kind, setKind] = useState<TeacherMailKind>("report");
   const [status, setStatus] = useState<TeacherMailStatus>("received");
   const scope = `${classId}:${kind}:${status}`;
@@ -148,16 +148,16 @@ export function TeacherMailbox({ classId, api = defaultApi }: { classId: string;
 
   return <section className="teacher-mailbox" aria-labelledby="teacher-mailbox-title">
     <header className="teacher-mailbox-heading">
-      <div><h2 id="teacher-mailbox-title" tabIndex={-1}>학생 편지·신고</h2>
+      <div><h2 id="teacher-mailbox-title" tabIndex={-1}>{reportsOnly ? "접수된 신고" : "학생 편지·신고"}</h2>
         <p>학생이 선생님께 직접 전한 이야기예요. 신고부터 확인해 주세요.</p></div>
       <button type="button" className="small outline" disabled={loading || saving} onClick={() => { clearDetail(); setNotice(""); void load(); }}>목록 새로고침</button>
     </header>
     <p className="teacher-mailbox-privacy">담당 선생님만 확인할 수 있어요. 원문을 열 때마다 열람 기록이 남고, 다른 탭으로 이동하거나 5분이 지나면 원문을 가려요.</p>
     <div className="teacher-mailbox-filter-panel">
-      <div className="segmented-track teacher-mailbox-kinds" role="group" aria-label="받은 내용 종류">
+      {!reportsOnly && <div className="segmented-track teacher-mailbox-kinds" role="group" aria-label="받은 내용 종류">
         {(["report", "letter"] as const).map((value) => <button key={value} type="button" aria-pressed={kind === value} disabled={saving}
           onClick={() => setKind(value)}>{value === "report" ? "신고" : "편지"}</button>)}
-      </div>
+      </div>}
       <div className="teacher-mailbox-status-filters" role="group" aria-label="처리 상태">
         {(["received", "resolved"] as const).map((value) => <button key={value} type="button" className={`small outline${status === value ? " is-selected" : ""}`}
           disabled={saving} aria-pressed={status === value} onClick={() => setStatus(value)}>{value === "received" ? "접수된 내용" : "처리 완료"}</button>)}

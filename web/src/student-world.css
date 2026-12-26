@@ -58,5 +58,15 @@
 @media (prefers-reduced-motion: reduce) { .raster-world .world-avatar { transition: none; } .raster-world .world-avatar.is-walking .world-avatar-image { animation: none; } .raster-world .classroom-world-viewport { scroll-behavior: auto; } }
 
 
-.raster-world .world-session-actions { display: flex; justify-content: flex-end; padding: 0 15px 12px; }
+.raster-world .classroom-heading { flex-wrap: wrap; }
+.raster-world .world-session-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.raster-world .world-session-actions button:focus-visible,
+.student-app .student-page-title:focus-visible,
+.student-app .help-request :focus-visible {
+  outline: 3px solid #123c55;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px #fff;
+}
 .raster-world .world-session-actions button { min-height: 48px; }
+.student-app .help-request > button { scroll-margin-block: 12px 100px; }
+.student-app .help-status:empty { margin: 0; }

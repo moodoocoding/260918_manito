@@ -281,7 +281,39 @@ export function StudentRound({ roundId, status, refreshVersion, view, gradeBand,
       {view === "history" && <section className="panel"><h2>이번 활동의 미션</h2>{summaryElement}<ul className="student-mission-list">{missions.map((mission) => <li key={mission.missionId} className={`status-${mission.status}`}><div><div className="mission-item-badges"><span className={`mission-status-badge status-${mission.status}`}>{missionStatus[mission.status] ?? "기록 확인"}</span></div><strong>{mission.text}</strong></div></li>)}</ul></section>}
       {view === "history" && <section className="panel"><h2>지난 쪽지</h2><h3>받은 쪽지</h3>{data.inbox.filter((message) => !message.hidden).length === 0 ? <p className="muted">받은 쪽지가 없어요.</p> : data.inbox.filter((message) => !message.hidden).map((message) => <div className="review-card" key={message.messageId}><p>{message.text}</p><WorldButton variant="quiet" disabled={busy} onClick={() => void run(async () => {await call<object,object>("hideMessage", {roundId,messageId:message.messageId});setNotice("쪽지를 숨겼어요.");})}>숨기기</WorldButton>{!message.reported && <WorldButton variant="quiet" disabled={busy} onClick={() => void run(async () => {await call<object,object>("createHelpRequest", {roundId,category:"message",messageId:message.messageId,requestId:crypto.randomUUID()});setNotice("선생님께 알렸어요.");})}>선생님께 알리기</WorldButton>}</div>)}<h3>보낸 쪽지</h3>{data.sent.length === 0 ? <p className="muted">보낸 쪽지가 없어요.</p> : data.sent.map((message) => <div className="sent-message" key={message.messageId}><small>{message.date}</small><p>{message.text}</p></div>)}</section>}
       {view === "mail" && <StudentMail roundId={roundId} data={data} busy={busy} run={run} setNotice={setNotice} draftRef={mailDraftRef} feedback={feedback} />}
-      {view === "help" && <section className="panel"><div className="panel-section-head"><h2>도움이 필요해요</h2><p className="field-help">불편하거나 걱정되는 일이 있으면 선생님께 알려 주세요. 공개되거나 감점되지 않아요.</p></div><label>어떤 일이 걱정되나요?<select value={helpReason} onChange={(event) => setHelpReason(event.target.value)}><option>걱정되는 일이 있어요</option><option>활동이 어려워요</option><option>친구와의 일이 불편해요</option></select></label><label>더 전할 말 (선택)<textarea rows={3} maxLength={260} value={helpNote} onChange={(event) => setHelpNote(event.target.value)} /></label><WorldButton variant="secondary" disabled={busy} onClick={() => void run(async () => {await call<object,object>("createHelpRequest", {roundId,category:"uncomfortable",note:`${helpReason}${helpNote.trim() ? ` · ${helpNote.trim()}` : ""}`,requestId:crypto.randomUUID()});setHelpNote("");setNotice("선생님께 도움을 요청했어요.");})}>도움 요청하기</WorldButton>{feedback}<div className="help-history-box"><h3>내 요청 내역</h3>{data.help.length === 0 ? <p className="muted">접수한 요청이 없어요.</p> : <ul className="status-pill-list">{data.help.map((item) => <li key={item.helpId}><strong>{item.category === "message" ? "쪽지에 관해 알림" : "도움 요청"}</strong><span className="meta-pill">{item.status === "open" ? "선생님 확인 중" : "처리됨"}</span></li>)}</ul>}</div></section>}
+      {view === "help" && <section className="panel help-request" aria-labelledby="help-request-title">
+        <div className="panel-section-head">
+          <h2 id="help-request-title">도움이 필요해요</h2>
+          <p className="field-help">불편하거나 걱정되는 일이 있으면 선생님께 알려 주세요. 공개되거나 감점되지 않아요.</p>
+        </div>
+        <label>어떤 일이 걱정되나요?
+          <select disabled={busy} value={helpReason} onChange={event => setHelpReason(event.target.value)}>
+            <option>걱정되는 일이 있어요</option>
+            <option>활동이 어려워요</option>
+            <option>친구와의 일이 불편해요</option>
+          </select>
+        </label>
+        <label>더 전할 말 (선택)
+          <textarea rows={3} maxLength={260} readOnly={busy} value={helpNote} onChange={event => setHelpNote(event.target.value)} />
+        </label>
+        <WorldButton aria-disabled={busy} aria-busy={busy}
+          onFocus={event=>event.currentTarget.scrollIntoView({block:"nearest"})}
+          onClick={() => {
+            if (busy) return;
+            void run(async () => {
+              await call<object,object>("createHelpRequest", {
+                roundId, category:"uncomfortable", requestId:crypto.randomUUID(),
+                note:`${helpReason}${helpNote.trim() ? ` · ${helpNote.trim()}` : ""}`,
+              });
+              setHelpNote("");
+              setNotice("선생님께 도움을 요청했어요.");
+            });
+          }}>{busy ? "보내는 중…" : "도움 요청하기"}</WorldButton>
+        {error && <p className="message error" role="alert">{error}</p>}
+        <div role="status" aria-atomic="true" className="help-status">
+          {notice && <p className="message success">{notice}</p>}
+        </div>
+        <div className="help-history-box"><h3>내 요청 내역</h3>{data.help.length === 0 ? <p className="muted">접수한 요청이 없어요.</p> : <ul className="status-pill-list">{data.help.map((item) => <li key={item.helpId}><strong>{item.category === "message" ? "쪽지에 관해 알림" : "도움 요청"}</strong><span className="meta-pill">{item.status === "open" ? "선생님 확인 중" : "처리됨"}</span></li>)}</ul>}</div></section>}
     </>}
   </div>;
 }

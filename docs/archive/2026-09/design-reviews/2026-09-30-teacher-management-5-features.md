@@ -11,7 +11,7 @@
   - `functions/src/index.ts`
   - `web/src/main.tsx`
   - `web/src/TeacherRounds.tsx`
-  - `web/src/styles.css`
+  - [웹 스타일시트](../../../../web/src/style.css)
   - `docs/functions-api.md`
 
 ---

@@ -38,7 +38,7 @@ export const listRounds = onCall(async (request) => {
   const classId = requireDocumentId(input.classId, "학급");
   const classRef = db.doc(`classes/${classId}`);
   const classDoc = await classRef.get();
-  assertClassTeacher(classDoc.data(), teacherUid);
+  await assertClassTeacher(classDoc.data(), teacherUid, "manitto");
   const [rounds, members] = await Promise.all([
     classRef.collection("rounds").get(), classRef.collection("members").get(),
   ]);
@@ -83,7 +83,7 @@ export const createRound = onCall(async (request) => {
       tx.get(classRef), tx.get(commandRef),
       Promise.all(data.participantIds.map((id) => tx.get(classRef.collection("members").doc(id)))),
     ]);
-    assertClassTeacher(classDoc.data(), teacherUid);
+    await assertClassTeacher(classDoc.data(), teacherUid, "manitto", tx);
     if (command.exists) {
       assertSameCommand(command.data(), "createRound", teacherUid, fingerprint);
       return command.get("result") as { roundId: string };
@@ -125,7 +125,7 @@ export const updateRound = onCall(async (request) => {
       tx.get(classRef), tx.get(roundRef), tx.get(settingsRef), tx.get(commandRef),
       Promise.all(data.participantIds.map((id) => tx.get(classRef.collection("members").doc(id)))),
     ]);
-    assertClassTeacher(classDoc.data(), teacherUid);
+    await assertClassTeacher(classDoc.data(), teacherUid, "manitto", tx);
     if (command.exists) {
       assertSameCommand(command.data(), "updateRound", teacherUid, fingerprint);
       return { roundId };
@@ -160,7 +160,7 @@ export const prepareRound = onCall(async (request) => {
     const [classDoc, roundDoc, settingsDoc] = await Promise.all([
       tx.get(classRef), tx.get(roundRef), tx.get(settingsRef),
     ]);
-    assertClassTeacher(classDoc.data(), teacherUid);
+    await assertClassTeacher(classDoc.data(), teacherUid, "manitto", tx);
     if (!roundDoc.exists || !settingsDoc.exists || !["draft", "ready"].includes(roundDoc.get("status"))) {
       throw new HttpsError("failed-precondition", "준비 중인 회차가 아니에요.");
     }
@@ -196,7 +196,7 @@ export const startRound = onCall(async (request) => {
       tx.get(classRef), tx.get(roundRef), tx.get(settingsRef), tx.get(commandRef),
       tx.get(classRef.collection("pairHistory")),
     ]);
-    assertClassTeacher(classDoc.data(), teacherUid);
+    await assertClassTeacher(classDoc.data(), teacherUid, "manitto", tx);
     if (command.exists) {
       assertSameCommand(command.data(), "startRound", teacherUid, fingerprint);
       return command.get("result") as { roundId: string; status: string };
@@ -279,7 +279,7 @@ export const changeRoundStatus = onCall(async (request) => {
   const fingerprint = inputFingerprint({ classId, roundId, action });
   return db.runTransaction(async (tx) => {
     const [classDoc, roundDoc, command] = await Promise.all([tx.get(classRef), tx.get(roundRef), tx.get(commandRef)]);
-    assertClassTeacher(classDoc.data(), teacherUid);
+    await assertClassTeacher(classDoc.data(), teacherUid, "manitto", tx);
     if (command.exists) {
       assertSameCommand(command.data(), "changeRoundStatus", teacherUid, fingerprint);
       return command.get("result") as { roundId: string; status: string };
@@ -333,7 +333,7 @@ export const extendRound = onCall(async (request) => {
     const [classDoc, round, settings, command] = await Promise.all([
       tx.get(classRef), tx.get(roundRef), tx.get(settingsRef), tx.get(commandRef),
     ]);
-    assertClassTeacher(classDoc.data(), teacherUid);
+    await assertClassTeacher(classDoc.data(), teacherUid, "manitto", tx);
     if (command.exists) {
       assertSameCommand(command.data(), "extendRound", teacherUid, fingerprint);
       return command.get("result") as {roundId: string; status: string};
@@ -402,7 +402,7 @@ export const deleteRound = onCall(async (request) => {
     const [classDoc, roundDoc, command, historyDocs] = await Promise.all([
       tx.get(classRef), tx.get(roundRef), tx.get(commandRef), tx.get(classRef.collection("pairHistory")),
     ]);
-    assertClassTeacher(classDoc.data(), teacherUid);
+    await assertClassTeacher(classDoc.data(), teacherUid, "manitto", tx);
     if (command.exists) {
       assertSameCommand(command.data(), "deleteRound", teacherUid, fingerprint);
       return command.get("result") as { roundId: string; status: string };

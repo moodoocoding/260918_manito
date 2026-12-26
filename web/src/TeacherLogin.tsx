@@ -31,7 +31,7 @@ export function TeacherLogin({ busy, onLogin, onLoginRedirect }: TeacherLoginPro
         onClick={() => { if (!busy) onLoginRedirect(); }}>
         팝업이 안 열리면 현재 창에서 로그인
       </button>
-      <p className="pixel-login-help">Google 계정으로 본인을 인증해요.<br />교사 확인 후 기존 학급을 이어서 관리할 수 있어요.</p>
+      <p className="pixel-login-help">Google로 로그인하면 바로 가입돼요.<br />시범 학급은 승인 후 학생을 등록할 수 있어요.</p>
     </form>
   </section>;
 }

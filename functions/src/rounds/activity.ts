@@ -1,3 +1,4 @@
+import { queueReport } from "../classes/reportNotifications.js";
 import { FieldValue } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { assertClassTeacher, requireVerifiedTeacher } from "../shared/authorization.js";
@@ -201,7 +202,7 @@ export const reviewMessage = onCall(async (request) => {
     const [classDoc, roundDoc, message, command] = await Promise.all([
       tx.get(classRef), tx.get(roundRef), tx.get(messageRef), tx.get(commandRef),
     ]);
-    assertClassTeacher(classDoc.data(), teacherUid);
+    await assertClassTeacher(classDoc.data(), teacherUid, "manitto", tx);
     if (command.exists) {
       assertSameCommand(command.data(), "reviewMessage", teacherUid, fingerprint);
       return command.get("result") as { messageId: string; status: string };
@@ -304,7 +305,7 @@ export const createHelpRequest = onCall(async (request) => {
   const helpRef = student.roundRef.collection("helpSecrets").doc();
   const fingerprint = inputFingerprint({ category, note, messageId });
   return db.runTransaction(async (tx) => {
-    await assertStudentTransaction(tx, student.classId, student.uid, request.auth?.token.sessionVersion,
+    const group = await assertStudentTransaction(tx, student.classId, student.uid, request.auth?.token.sessionVersion,
       student.roundId, !["revealed", "archived"].includes(student.roundDoc.get("status")));
     const [round, participant, command, inbox] = await Promise.all([
       tx.get(student.roundRef), tx.get(student.roundRef.collection("participants").doc(student.uid)),
@@ -319,6 +320,7 @@ export const createHelpRequest = onCall(async (request) => {
       throw new HttpsError("failed-precondition", "도움 요청을 보낼 수 없어요.");
     }
     const result = { helpId: helpRef.id };
+    if (category === "message" && messageId) queueReport(tx,group,helpRef);
     tx.create(helpRef, { studentUid: student.uid, category, note, messageId,
       status: "open", createdAt: FieldValue.serverTimestamp() });
     tx.create(student.roundRef.collection("studentData").doc(student.uid).collection("helpRequests").doc(helpRef.id), {
@@ -345,7 +347,7 @@ export const resolveHelpRequest = onCall(async (request) => {
   const fingerprint = inputFingerprint({ classId, roundId, helpId, resolution });
   return db.runTransaction(async (tx) => {
     const [classDoc, help, command] = await Promise.all([tx.get(classRef), tx.get(helpRef), tx.get(commandRef)]);
-    assertClassTeacher(classDoc.data(), teacherUid);
+    await assertClassTeacher(classDoc.data(), teacherUid, "manitto", tx);
     if (command.exists) {
       assertSameCommand(command.data(), "resolveHelpRequest", teacherUid, fingerprint);
       return { helpId, status: "resolved" };
@@ -476,7 +478,7 @@ export const moderateMessage = onCall(async (request) => {
   return db.runTransaction(async (tx) => {
     const [classDoc, message, command] = await Promise.all([
       tx.get(classRef), tx.get(messageRef), tx.get(commandRef)]);
-    assertClassTeacher(classDoc.data(), teacherUid);
+    await assertClassTeacher(classDoc.data(), teacherUid, "manitto", tx);
     if (command.exists) {
       assertSameCommand(command.data(), "moderateMessage", teacherUid, fingerprint);
       return {messageId, status:"moderated"};

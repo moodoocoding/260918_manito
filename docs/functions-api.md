@@ -1,8 +1,26 @@
 # 교사·학생 계정 Functions API v0.2
 
-모든 함수는 `asia-northeast3`의 Firebase Callable Function이다. App Check는 사용하지 않는다. 각 함수는 Firebase Auth·업무 권한을 검증하며, Firestore 쓰기는 이 함수들만 수행한다.
+클라이언트 호출은 `asia-northeast3`의 Firebase Callable Function을 사용한다. 신고 알림은 Firestore 생성 이벤트로 처리한다. App Check는 사용하지 않는다. 각 함수는 Firebase Auth·업무 권한을 검증하며, Firestore 쓰기는 이 함수들만 수행한다.
 
 **서비스 경계:** 공통 학급/학생 자격과 개별 서비스의 실행 조건을 구분한다. 기존 `getStudentHome`의 optional `round`는 마니또 호환 문맥이며 통합 마을·오늘 할 일·비밀 우체통·자리바꾸기의 공통 진입 조건이 아니다. 학생 자격은 class/member/sessionVersion으로 확인한다. [상위 구조](class-platform-architecture.md)를 따르며 이 문구로 함수명/입출력/서버 권한을 변경하지 않는다.
+
+## W04~W12 로컬 변경 · 2026-12-26
+
+기준 커밋보다 호출 함수가 9개 늘어 총 76개다. 이와 별도로 알림 트리거 1개가 있다. 이 절은 로컬 계약이며 아래 이전 계약과 겹치는 부분에 우선한다.
+
+- `getTeacherStatus(null)`은 유효한 Google 비학생 로그인에서 일반 교사를 즉시 `verified`로 등록한다. 시범에서는 승인 표시도 기록한다. 정지·명시적 대기·시범 승인 회수와 시스템 중지는 우회할 수 없다. 관리자 권한은 부여하지 않는다.
+- 시범에서 `createClass` 결과는 `pendingApproval:true`를 포함한다. 승인 대기 중에는 `listClasses`의 `pendingClasses?: {classId,name,schoolYear}[]`에서만 보며 학생 등록이 차단된다.
+- `getClassAccessInfo`는 시범 학급에 `allowedServices,selectedServices,serviceVersion`을 추가한다. `setClassServices({classId,selectedServices,serviceVersion})`는 세 값을 반환한다. 미승인 서비스는 `permission-denied`, 버전 충돌은 `aborted`, 진행 중인 마니또 끄기는 `failed-precondition`이다. 시범 학생의 해당 학년도 다음 해 2월 28일 종료 시각 이후 입장과 재접근을 막고 교사의 기록 접근은 유지한다.
+- `createTeacherMail`의 사건 신고와 받은 쪽지에 대한 `createHelpRequest`는 신고와 함께 알림 한 건을 만든다. `notifyTeacherOnReport`는 발송 설정·담당자·미처리 상태·등록된 Google 주소를 확인한 뒤 중복 없이 발송 대기열에 넣는다. 메일 전송 실패와 신고 접수는 별개다.
+- 시범 `loginStudent({classCode,cardCode,pilotVersion:"v1"})`은 버전이 맞을 때만 버전이 포함된 Custom Token을 발급한다. 미승인·오래된 입장 요청은 `unauthenticated`다. 기존 토큰으로 시범 학급에 복귀하거나 과거 웹이 버전을 빼고 홈을 요청하면 `permission-denied`다. 버전은 호환성 표시이며 교사·학급·학생 자격 검사를 대체하지 않는다.
+- `listClasses(null)`은 기존 `classes` 외에 시범을 중지한 담당 학급이 있으면 `reportClasses?: {classId, name, schoolYear}[]`를 반환한다. 승인된 담당 교사가 기존 신고를 처리하기 위한 목록이다. 중지 학급의 학급 코드·학생 수를 제공하지 않으며 일반 학급 접근 권한을 부여하지 않는다. 교사 계정 자체가 정지되면 이 경로도 차단한다.
+- 시범 학급의 `getStudentHome({pilotVersion:"v1"})`은 표시 이름·학급명·학년군·회차에 학생 화면에서 열 수 있는 `services` 배열을 추가한다. 명시적 가상 개발 모드에서 시범 미지정 학급은 이전 입력과 출력을 허용한다. 마니또 미허용 시 `round: null`이다. `loginStudent`는 입장 자격이 없을 때 일반 인증 실패를 반환한다. 기존 학생 세션과 교사 호출은 승인·소속·서비스가 맞지 않으면 `permission-denied`다. 학급 중지 중에도 교사 자격을 유지한 승인 담당자는 기존 사건 신고에 한해 `listTeacherMail`, `getTeacherMail`, `resolveTeacherMail`을 사용할 수 있다. 새 신고와 일반 편지에는 적용하지 않는다.
+- 학생의 `listMyTeacherMail({cursor?})`은 최대 20건의 `items`와 `nextCursor`를 반환한다. 학생은 종류·시각·접수와 처리 여부를 확인한다. 교사 메모와 원문은 응답에서 제외한다.
+- `getTeacherClassBoard({classId})` → `{version,draftText,postedText}`. `updateClassNotice({classId,action,version,requestId,text?})` → `{version,action}`. `save`는 초안만, `publish`는 초안과 공개본, `unpublish`는 공개본만 변경한다. 저장·게시 시 링크와 태그가 없는 1~140자를 받는다. `getStudentClassNotice(null)` → `{postedText}`이며 게시물이 없으면 null이다. 입력 오류는 `invalid-argument`, 버전 충돌은 `failed-precondition`이다.
+- `getTeacherBalanceGame({classId})` → `{gameId,state,participantCount,completedCount,activeCount,rosterChanged,rosterVersion,canPrepare}`. `prepareBalanceGame({classId,previousGameId,rosterVersion,requestId})` → `{gameId,participantCount}`. 최초에는 이전 ID가 null이다. 기존 활동·명부 버전 불일치, 진행 중 임의 재시작, 보존 자료 불일치는 `failed-precondition`이다. 재시도는 같은 요청 ID를 쓴다.
+- `getStudentBalanceGame({})`에 `gameId`를 추가했다. `submitBalanceGameChoices({gameId,choices})`와 `retryStudentBalanceMatching({gameId})`는 새 활동과 이전 요청을 구분한다. ID 생략은 기존 `current`만 허용한다. 질문 탐색만 가능하면 ID가 null이다. 계산 실패 시 응답을 유지하고 실패 또는 생성 시작 후 3분 초과 시만 재시도한다. 공개 진행 문서에서 완료자 이름과 수를 구독한다. 시범에서는 `balance` 권한과 명부를 계산 전과 확정 전에 검사한다. 자체 계산이라 외부 전송 권한이 필요 없다.
+- `teacherDemoTasks({classId,task?})` → `{tasks}`는 demo-manitto 에뮬레이터 전용이다. `task`에 UUID `id`, 제목 1~100자, 설명 0~1,000자, 날짜 `dueDate`, 버전 `version`을 보낸다. 최초 버전은 0이며 수정 충돌은 `aborted`, 60개 초과는 `resource-exhausted`다. `studentTasks({missionId?,status?})`는 인증된 학급과 학생 UID로 연결한다. 구형 `identity`가 있으면 명부와 일치해야 한다. 완료·취소는 `reported`와 `unmarked`다. 응답은 `{kind:"demo",view}` 또는 `{kind:"linked",view}`이고 연결 코드와 토큰은 주지 않는다.
+- `teacherLinkedTasks({classId,task?,boardVersion?})`는 `{tasks,boardVersion,savedId?}`를 반환한다. 새 과제는 `version:0`, 수정은 `version:1`로 구분하고 쓰기에 조회한 원본 버전이 필요하다. 충돌은 `aborted`, 접근 거절은 `permission-denied`, 연결 미확인은 `failed-precondition`, 통신 실패는 `unavailable`이다. [연결 조건](today-tasks-integration-plan.md)을 따른다.
 
 ## 공통 규칙
 
@@ -84,6 +102,7 @@ response: {
 request: {
   classCode: string; // 4~12자 영문·숫자
   cardCode: string;  // 4자리(신규) 또는 12자리(기존) 영문·숫자
+  pilotVersion?: "v1"; // 시범 학급은 필수
 }
 response: {
   customToken: string;
@@ -112,7 +131,7 @@ response: {
 
 ## 교사 계정 준비
 
-Google 로그인한 교사(비학생 인증 계정)는 `getTeacherStatus` 또는 교사 전용 Callable Function 호출 시 `teachers/{uid}`가 `suspended`(이용 중지) 상태가 아니면 자동으로 다음 두 조건이 설정되어 즉시 학급을 생성·관리할 수 있다.
+Google 로그인한 비학생 계정에 대해 다음 두 값을 확인한다. 열린 시범과 명시적 가상 개발 설정에서 일반 교사 가입을 자동 승인한다. 시범에서는 별도로 `teachers/{uid}.pilotApproved == true`가 필요하며 해당 학급·기능의 자격도 다시 확인한다.
 
 1. Auth Custom Claims: `role: "teacher"`, `teacherVerified: true`
 2. `teachers/{uid}`: `verificationStatus: "verified"`
@@ -125,10 +144,10 @@ Google 로그인한 교사(비학생 인증 계정)는 `getTeacherStatus` 또는
 
 | 함수 | 요청 | 응답 | 권한·오류 |
 |---|---|---|---|
-| `getTeacherStatus` | `null` | `{ status: "verified" \| "suspended", displayName }` | 로그인한 비학생만 조회. `suspended`가 아니면 `teachers/{uid}`(`verified`)와 Custom Claims를 자동 보장한 뒤 `verified` 반환 |
-| `listClasses` | `null` | `{ classes: [{ classId, classCode, name, schoolYear, gradeBand, memberCount }] }` | 확인된 교사만 담당 활성 학급 및 활성 학급 코드 조회 |
+| `getTeacherStatus` | `null` | `{status:"pending"\|"verified"\|"suspended", displayName}` | Google 교사 계정과 현재 승인 상태 확인. 시범에서는 별도 승인이 없으면 대기 |
+| `listClasses` | `null` | `{classes:[{classId,classCode,name,schoolYear,gradeBand,memberCount}],reportClasses?}` | 승인된 담당 학급과 중지 중 신고 처리용 최소 목록을 구분 |
 | `getClassAccessInfo` | `{ classId }` | `{ classId, classCode, name, schoolYear, gradeBand, memberCount }` | 담당 교사만 학급 코드를 재조회. 다른 학급은 `permission-denied` |
-| `getStudentHome` | `null` | `{ displayName, className, gradeBand, round: null \| { roundId, title, status } }` | 학생 본인 토큰·세션 버전·소속 확인. 회차 없으면 `round: null`; 관계 이름과 다른 명부는 반환하지 않음 |
+| `getStudentHome` | `{pilotVersion:"v1"}`, 미지정 가상 학급은 `null`도 가능 | `{displayName,className,gradeBand,services?,round:null\|{roundId,title,status}}` | 학생 토큰·버전·소속 확인. 회차가 없거나 마니또 미허용이면 `round: null`. 배정과 타인 명부는 제외 |
 | `setStudentAccess` | `{ classId, studentUid, status: "active" \| "blocked", requestId }` | `{ studentUid, status }` | 담당 교사만 변경, 세션 버전 증가, 감사 기록. 같은 요청 재시도는 동일 결과 |
 
 `scripts/manage-teacher.mjs`는 Callable이 아닌 신뢰된 관리자 실행 환경의 도구다. ADC의 Firebase Auth·Firestore 관리 권한이 있는 운영자만 사용한다. `--project=manito-938cc --uid=... --status=verified|suspended --operator=...`를 명시해 교사 계정을 중지(`suspended`)하거나 복구(`verified`)할 수 있으며, 실행 감사 기록은 `operatorAuditLogs`에 남긴다.
@@ -156,9 +175,9 @@ Google 로그인한 교사(비학생 인증 계정)는 `getTeacherStatus` 또는
 | `deleteCustomMission` | `{classId,missionId,requestId}` | 담당 교사가 학급 전용 미션(`custom_*`)을 삭제하고 `draft`·`ready` 회차 설정의 `missionIds`에서 제거하며 `customMissionCount`를 차감 |
 | `updateClassInfo` | `{classId,name,schoolYear,gradeBand,classCode?,requestId}` | 담당 교사가 학급 기본 정보(이름·학년도·학년군·학급 코드)를 수정. 중복 학급 코드 검사, 기존 코드 정리, 감사 기록 및 멱등 처리 |
 | `updateStudentName` | `{classId,studentUid,displayName,requestId}` | 담당 교사가 학생 표시 이름을 수정하고 진행·준비 회차의 `participants` 표시 이름도 함께 동기화 |
-| `removeStudentMember` | `{classId,studentUid,requestId}` | 진행 중 회차에 참여 중이지 않은 학생을 명부에서 제거하고 카드 자격·조회 키·준비 회차 설정 및 Auth 계정을 정리하며 `memberCount`를 차감 |
+| `removeStudentMember` | `{classId,studentUid,requestId}` | 진행 중 회차에 참여 중이지 않은 학생을 명부에서 제거하고 카드 자격과 조회 키를 삭제한다. 준비 회차 설정을 갱신하고 `memberCount`를 차감한다. [이 함수](../functions/src/students/setStudentAccess.ts)는 Auth 계정과 과거 회차 기록을 삭제하지 않는다. |
 | `getRoundReflectionsForTeacher` | `{classId,roundId}` | `revealed`·`archived` 회차에서 참가 학생별 챙긴 친구·마니또·보낸 감사 인사·받은 감사 인사·활동 소감을 일괄 조회. 열람 감사 기록 |
-| `getStudentActivity` | `null` 또는 `{roundId}` | 현재 또는 본인의 지난 회차 미션·받은 쪽지·보낸 쪽지 상태·도움 요청 상태. 관계 이름은 `revealed`·`archived`에서만 반환하며 그 전에는 `targetDisplayName`·`incomingDisplayName` 모두 `null`. 한국 날짜 `koreaDate`, 시즌 날짜 `startsOn`·`endsOn`, 당일 발송 가능 여부 `canSendMessage`, 다음 수업일 `nextActivityDate`, 저장된 `reflectionText`, 감사 전송 여부 `thankYouSent` 포함. `missions[]`에 공개 범주 `category`를, `missionSummary`에 본인 현재 유효 미션의 `done`·`todo`·`skipped`·`total` 수를 반환한다. `replaced` 원본은 요약에서 제외한다. 유효한 개인 선택 `focusMissionId`는 본인에게만 반환한다. 구 시즌의 불명 범주는 `기타 미션`이다. `inbox[]`·`sent[]`에는 본인 사본의 답장 체인을 따라 정한 `conversation:"caredFor"|"carer"|"unknown"`과 정확한 시각을 노출하지 않는 합산 정렬 번호 `sequence`를 추가한다. 발신자·수신자 UID와 공개 전 이름은 반환하지 않는다. |
+| `getStudentActivity` | `null` 또는 `{roundId}` | 현재 또는 본인의 지난 회차 미션·받은 쪽지·보낸 쪽지 상태·도움 요청 상태. 관계 이름은 `revealed`·`archived`에서만 반환하며 그 전에는 `targetDisplayName`·`incomingDisplayName` 모두 `null`. 한국 날짜 `koreaDate`, 시즌 날짜 `startsOn`·`endsOn`, 당일 발송 가능 여부 `canSendMessage`, 다음 수업일 `nextActivityDate`, 저장된 `reflectionText`, 감사 전송 여부 `thankYouSent` 포함. `missions[]`에 공개 범주 `category`를, `missionSummary`에 본인 현재 유효 미션의 `done`·`todo`·`skipped`·`total` 수를 반환한다. `replaced` 원본은 요약에서 제외한다. 유효한 개인 선택 `focusMissionId`는 본인에게만 반환한다. 구 시즌의 불명 범주는 `기타 미션`이다. `inbox[]`·`sent[]`에는 본인 사본의 답장 체인을 따라 정한 `conversation:"caredFor"\|"carer"\|"unknown"`과 정확한 시각을 노출하지 않는 합산 정렬 번호 `sequence`를 추가한다. 발신자·수신자 UID와 공개 전 이름은 반환하지 않는다. |
 | `listStudentRounds` | `null` | 본인이 참가한 공개 완료·보관 회차의 ID·제목·상태만 조회 |
 | `setMissionStatus` | `{missionId,status:"done"\|"skipped"}` | 진행 중 회차에서 본인 미션 변경 |
 | `setStudentMissionFocus` | `{roundId,missionId:string\|null,requestId}` | 본인 현재 유효 `todo` 미션을 ‘이번에 해볼 미션’으로 선택하거나 해제. 완료·쉬기·교체 시 선택을 해제한다. 참가 자격·활성 시즌·카드 세션을 검사하고 요청 ID로 멱등 처리 |
@@ -208,17 +227,13 @@ Google 로그인한 교사(비학생 인증 계정)는 `getTeacherStatus` 또는
 | 함수 | 요청 | 응답·제한 |
 |---|---|---|
 | `getStudentBalanceGame` | `{}` (`roundId` 구입력은 범위 결정에 사용하지 않음) | 검증한 본인 학급의 질문10개·준비상태·본인응답·공개진행수·본인짝만 반환 |
-| `submitBalanceGameChoices` | `{choices:Choice[10]}` | `Choice`는 `A`/`B`. 본인 최초응답만 저장하고 전원 제출 뒤 서버에서 Gemini 매칭 시작 |
-| `retryStudentBalanceMatching` | `{}` | 전원 제출 뒤 실패 또는3분 이상 지난 생성만 재시도하며 한 시도만 허용 |
+| `submitBalanceGameChoices` | `{gameId,choices:Choice[10]}` | `Choice`는 `A`/`B`. 본인 최초응답만 저장하고 전원 제출 뒤 서버에서 자체 매칭 시작 |
+| `retryStudentBalanceMatching` | `{gameId}` | 전원 제출 뒤 실패 또는3분 이상 지난 생성만 재시도하며 한 시도만 허용 |
 
-자리바꾸기는 마니또 회차/기간과 독립적인 학급 활동이다. 기존 활성 학생 카드 검증 뒤 본인 토큰의 `classId`만 사용하며, 클라이언트가 학급이나 수신자를 지정하지 못한다. 첫 조회에서 활성 학급 명부2~40명 짝수를 서버에서 고정한다. 명부 부족·홀수·시작 후 변경이어도 질문10개는 반환하지만 `gameId:null`, `canSubmit:false`, `availabilityMessage`, `progress:null`로 준비불가를 알리고 제출/AI확정은 차단한다. 정상 응답은 `gameId:'current'`, `canSubmit`, `availabilityMessage:null`, `progress:{completedCount,participantCount}`를 포함한다. 상태는 `collecting|matching|complete|failed`다.
+자리바꾸기는 마니또 회차/기간과 독립적인 학급 활동이다. 기존 활성 학생 카드 검증 뒤 본인 토큰의 `classId`만 사용하며, 클라이언트가 학급이나 수신자를 지정하지 못한다. 첫 조회에서 활성 학급 명부2~40명 짝수를 서버에서 고정한다. 명부 부족·홀수·시작 후 변경이어도 질문10개는 반환하지만 `gameId:null`, `canSubmit:false`, `availabilityMessage`, `progress:null`로 준비불가를 알리고 제출/짝 확정은 차단한다. 정상 응답은 `gameId:'current'`, `canSubmit`, `availabilityMessage:null`, `progress:{completedCount,participantCount}`를 포함한다. 상태는 `collecting|matching|complete|failed`다.
 
 실시간 경로는 학급 직속 `classes/{classId}/balanceGamePublic/progress`다. 완료한 이름·완료수·참가수·단계만 담고, 현재 카드 자격을 가진 고정 명부 참가자만 읽는다. 원문 선택·UID별짝·전체명부는 `classes/{classId}/balanceGameSecrets/current`와 `submissions`에 서버전용으로 보관한다. Callable은 본인 저장선택과 본인 상대 이름만 반환한다. 구 round 아래 자리바꾸기 기록은 이동·복사·삭제하지 않는다.
 
-학생 자격/카드버전·학급 상태·활성 명부를 초기화/제출/재시도 트랜잭션에서 확인한다. 마지막 제출이 단일 매칭 잠금을 확정하고 AI 저장 직전에 학급/전체명부가 그대로인지 재확인한다. 다른 마니또의 기간 연장·재개·배정 변경은 하지 않는다. Gemini에는 활동별 임의ID와 A/B 배열만 전달하고, 서버가 자기짝·중복·누락·외부ID·선택점수 불일치를 거부한다. 짝/선택/점수는 전체 공개하지 않는다. 실패는 재시도로 남기고 임의 결과를 만들지 않는다. 오래된 시도는 AI호출/결과 덮어쓰기를 막으며 성공확정은 민감원문 없는 `balance_game.matched` 감사기록을 남긴다.
+카드·학급 상태와 명부를 초기화·제출·재시도 트랜잭션에서 검사한다. 마지막 제출에서 단일 계산 시도를 시작한다. 활동별 임의 ID로 가능한 모든 쌍의 가중치를 1에 선택 일치 수를 더한 값으로 두고 최대 가중치 매칭을 구한다. 자기 자신·중복·누락·명부 밖의 ID·점수 오류를 거절한다. 확정 전 시도 ID와 명부를 다시 대조하고 감사 기록을 남긴다. 새 활동은 교사가 시작하며 이전 응답과 결과를 보관한다.
 
-현재 독립 활동은 학급별 고정세션1개다. 교사의 다음 자리바꾸기 생성/초기화 UI는 제공하지 않으며, 명부 변경을 이유로 기존 응답·짝을 자동 덮어쓰지 않는다.
-
-서버 Secret Manager에 `GEMINI_API_KEY` 등록이 필요하다. 현재 endpoint는 Google Gemini API의 구조화 JSON 출력과 `gemini-3.8-flash`를 사용한다. 에뮬레이터 검증은 주입형 가짜 `fetch`/provider 응답을 사용한다. 2026-10-30 개발 `manito-938cc`에 세 함수를 추가 배포한 뒤, 위 학급 독립 계약으로 동일 세 함수와 신규 학급 경로 Rules만 선택 업데이트했다. 기존59개 함수 불변·제출/재시도 함수의 기존 Secret 버전1 연결·비인증403을 확인했다. 실제 AI 호출/키 유효성/짝 품질은 검증하지 않았다.
-
-실제AI검증 후속 수정은 Gemini3.8의 지원 요청에 맞춰 deprecated sampling 설정을 제외하고 `thinkingConfig.thinkingLevel:'low'`, 출력상한8192토큰·90초 요청제한을 사용한다. 응답의 생각파트는 제외하고 최종텍스트를 합쳐 구조JSON을 검사한다. 실패 로그 `balance_game.match_failed`는 고정 category·HTTP숫자·허용목록 reason만 담으며 키/학생ID/선택/원문/짝은 기록하지 않는다. 학생에게 provider 원문을 반환하지 않고 저장된응답 보존과 짝 재시도 안내를 제공한다. 실제검증 결과는 `docs/design-reviews/2026-10-30-balance-live-ai-e2e.md`를 따른다.
+[2026-10-30 외부 매칭 시험](design-reviews/2026-10-30-balance-live-ai-e2e.md)은 이전 배포 이력이다. 로컬 변경에는 외부 AI 호출과 해당 키가 필요 없다.

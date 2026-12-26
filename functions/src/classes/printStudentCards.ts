@@ -32,7 +32,7 @@ export const getPrintableCards = onCall({ secrets: [cardPrintKey] }, async (requ
         tx.get(db.doc(`studentCredentials/${uid}`)),
       ])),
     ]);
-    assertClassTeacher(classDoc.data(), teacherUid);
+    await assertClassTeacher(classDoc.data(), teacherUid, undefined, tx);
     const cards: Array<{studentUid: string; displayName: string; cardCode: string}> = [];
     const missingStudentUids: string[] = [];
     for (const [index, pair] of pairs.entries()) {
@@ -75,7 +75,7 @@ export const reissueMissingCards = onCall(
     const commandRef = classRef.collection("commands").doc(requestId);
     const fingerprint = inputFingerprint({classId, studentUids});
     const [classBefore, existing] = await Promise.all([classRef.get(), commandRef.get()]);
-    assertClassTeacher(classBefore.data(), teacherUid);
+    await assertClassTeacher(classBefore.data(), teacherUid);
     if (existing.exists) {
       assertSameCommand(existing.data(), "reissueMissingCards", teacherUid, fingerprint);
       return {studentUids};
@@ -102,7 +102,7 @@ export const reissueMissingCards = onCall(
           tx.get(db.doc(`studentCredentialLookups/${plan.lookupDigest}`)),
         ])),
       ]);
-      assertClassTeacher(classDoc.data(), teacherUid);
+      await assertClassTeacher(classDoc.data(), teacherUid, undefined, tx);
       if (command.exists) {
         assertSameCommand(command.data(), "reissueMissingCards", teacherUid, fingerprint);
         return {studentUids};
@@ -155,7 +155,7 @@ export const reissueStudentCards = onCall(
     const commandRef = classRef.collection("commands").doc(requestId);
     const fingerprint = inputFingerprint({ classId, studentUids });
     const [classBefore, existing] = await Promise.all([classRef.get(), commandRef.get()]);
-    assertClassTeacher(classBefore.data(), teacherUid);
+    await assertClassTeacher(classBefore.data(), teacherUid);
     if (existing.exists) {
       assertSameCommand(existing.data(), "reissueStudentCards", teacherUid, fingerprint);
       const cached = existing.data()?.result as { reissuedCount: number; cards: Array<{ studentUid: string; displayName: string; cardCode: string }> };
@@ -196,7 +196,7 @@ export const reissueStudentCards = onCall(
           tx.get(db.doc(`studentCredentialLookups/${plan.lookupDigest}`)),
         ])),
       ]);
-      assertClassTeacher(classDoc.data(), teacherUid);
+      await assertClassTeacher(classDoc.data(), teacherUid, undefined, tx);
       if (command.exists) {
         assertSameCommand(command.data(), "reissueStudentCards", teacherUid, fingerprint);
         const cached = command.data()?.result as { reissuedCount: number; cards: Array<{ studentUid: string; displayName: string; cardCode: string }> };

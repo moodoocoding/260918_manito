@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { assertFails, assertSucceeds, initializeTestEnvironment } from "@firebase/rules-unit-testing";
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { doc, getDoc, getDocFromServer, setDoc } from "firebase/firestore";
 import { readFile } from "node:fs/promises";
 
 const projectId = "demo-manitto-balance-rules";
-const firestorePort = Number(process.env.MANITTO_TEST_FIRESTORE_PORT ?? 8280);
+const firestorePort = Number(process.env.MANITTO_TEST_FIRESTORE_PORT ?? 8080);
 let testEnv;
 
 before(async () => {
@@ -14,7 +14,9 @@ before(async () => {
     const db=context.firestore();
     const write = (path,data) => setDoc(doc(db,path),data);
     await Promise.all([
-      write("classes/c1",{status:"active",teacherUids:["t1"],activeRoundId:"r1"}),
+      write("system/development",{virtualOnly:true}),
+      write("teachers/t1",{verificationStatus:"verified",pilotApproved:true}),
+      write("classes/c1",{status:"active",teacherUids:["t1"],schoolYear:new Date().getUTCFullYear(),activeRoundId:"r1"}),
       write("classes/c1/members/s1",{accessStatus:"active",sessionVersion:1}),
       write("classes/c1/members/s2",{accessStatus:"active",sessionVersion:1}),
       write("classes/c1/members/s3",{accessStatus:"active",sessionVersion:1}),
@@ -47,7 +49,7 @@ test("class balance progress needs an active card and locked membership without 
 });
 
 after(async()=>testEnv.cleanup());
-const student = (uid,classId="c1") => testEnv.authenticatedContext(uid,{role:"student",classId,memberId:uid,sessionVersion:1}).firestore();
+const student = (uid,classId="c1") => testEnv.authenticatedContext(uid,{role:"student",pilotVersion:"v1",classId,memberId:uid,sessionVersion:1}).firestore();
 
 test("only active round participants can read completion names; answers and pair state are private",async()=>{
   const own=student("s1");
@@ -57,4 +59,29 @@ test("only active round participants can read completion names; answers and pair
   await assertFails(getDoc(doc(own,"classes/c1/rounds/r1/balanceGameSecrets/current/submissions/s2")));
   await assertFails(getDoc(doc(student("outside","other"),"classes/c1/rounds/r1/balanceGamePublic/progress")));
   await assertFails(setDoc(doc(own,"classes/c1/rounds/r1/balanceGamePublic/progress"),{completedNames:["forged"]}));
+});
+
+test("a pilot requires the balance service to see progress, never archived choices or pair maps",async()=>{
+  const current="classes/c1/balanceGamePublic/progress";
+  const legacy="classes/c1/rounds/r1/balanceGamePublic/progress";
+  const archive="classes/c1/balanceGameSecrets/archive_current";
+  const own=student("s1");
+  const configure=services=>testEnv.withSecurityRulesDisabled(async context=>{
+    const db=context.firestore();
+    await setDoc(doc(db,"system/pilotRequired"),{enabled:true,policyVersion:"v1",transfers:[]});
+    await setDoc(doc(db,"classes/c1"),{pilot:{teacherUid:"t1",active:true,policyVersion:"v1",services}},{merge:true});
+    await setDoc(doc(db,archive),{assignments:{s1:"s2",s2:"s1"}});
+    await setDoc(doc(db,archive+"/submissions/s1"),{choices:Array(10).fill("A")});
+  });
+  for (const services of [["manitto","ai"],["manitto"]]){
+    await configure(services);
+    await assertFails(getDocFromServer(doc(own,current)));
+    await assertFails(getDocFromServer(doc(own,legacy)));
+  }
+  await configure(["manitto","balance"]);
+  await assertSucceeds(getDocFromServer(doc(own,current)));
+  await assertSucceeds(getDocFromServer(doc(own,legacy)));
+  await assertFails(getDocFromServer(doc(student("s3"),current)));
+  await assertFails(getDocFromServer(doc(own,archive)));
+  await assertFails(getDocFromServer(doc(own,archive+"/submissions/s1")));
 });

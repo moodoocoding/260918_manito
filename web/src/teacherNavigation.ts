@@ -1,7 +1,10 @@
 export type TeacherPage = "classes" | "services" | "overview" | "mailbox" | "students" | "rounds" | "assignments" | "status" | "history" | "settings" | "today-tasks" | "class-board";
 export type TeacherMenuEntry = { id: TeacherPage; label: string };
+export const teacherTasksDemo = import.meta.env?.VITE_USE_EMULATORS === "true";
+export const teacherTasksLinked = !teacherTasksDemo && import.meta.env?.VITE_SCHOOLDOC_TEACHER_READY === "true";
+export const classBoardServerReady = teacherTasksDemo || import.meta.env?.VITE_CLASS_BOARD_READY === "true";
 // Enable after the five teacher-mail callables and their safety dependencies are deployed and verified.
-export const teacherMailServerReady = false;
+export const teacherMailServerReady = teacherTasksDemo || import.meta.env?.VITE_TEACHER_MAIL_READY === "true";
 type TeacherService = {
   id: string;
   title: string;
@@ -43,18 +46,24 @@ export const teacherServiceCatalog: TeacherService[] = [
     },
   },
   {
-    id: "today-tasks", title: "오늘 할 일", status: "교사 관리 연결 필요", operational: false,
-    description: "학생용 과제 화면은 제공돼요. 과제 등록·수정은 아직 이 선생님 방에 연결되지 않았어요.",
-    page: "today-tasks", action: "연결 상태 보기", menu: [{ id: "today-tasks", label: "과제 연결 상태" }],
+    id: "today-tasks", title: "오늘 할 일", status: teacherTasksDemo ? "가상 과제 실습" : teacherTasksLinked ? "Schooldoc 연동" : "교사 관리 연결 필요",
+    operational: teacherTasksDemo || teacherTasksLinked,
+    description: teacherTasksDemo ? "가상 학급에서 과제를 등록하고 수정해요. 실제 학교 과제에는 반영되지 않아요."
+      : teacherTasksLinked ? "Schooldoc에 과제를 등록하고 진행 중인 과제를 수정해요." : "학생용 과제 화면은 제공돼요. 과제 등록·수정은 아직 이 선생님 방에 연결되지 않았어요.",
+    page: "today-tasks", action: teacherTasksDemo ? "가상 과제 열기" : teacherTasksLinked ? "과제 열기" : "연결 상태 보기",
+    menu: [{ id: "today-tasks", label: teacherTasksDemo ? "가상 과제 관리" : teacherTasksLinked ? "과제 관리" : "과제 연결 상태" }],
     connection: {
       studentFeatures: ["학생의 과제 조회와 완료·취소", "기존 Schooldoc 과제 연결"],
       missingManagement: ["이 선생님 방에서 과제 등록·수정", "학급별 과제 연결 설정과 교사 확인"],
     },
   },
   {
-    id: "class-board", title: "우리 반 게시판 · 자리바꾸기", status: "교사 관리 연결 필요", operational: false,
-    description: "학생 활동 화면은 제공돼요. 게시판과 자리바꾸기의 교사 운영 설정은 아직 연결되지 않았어요.",
-    page: "class-board", action: "연결 상태 보기", menu: [{ id: "class-board", label: "게시판·자리 연결 상태" }],
+    id: "class-board", title: "우리 반 게시판 · 자리바꾸기", status: classBoardServerReady ? "학급별 관리" : teacherTasksLinked ? "Schooldoc 연동" : "교사 관리 연결 필요",
+    operational: classBoardServerReady,
+    description: classBoardServerReady ? "우리 반 공지를 게시하고 현재 명단으로 자리바꾸기를 준비해요."
+      : "학생 활동 화면은 제공돼요. 게시판과 자리바꾸기의 교사 운영 설정은 아직 연결되지 않았어요.",
+    page: "class-board", action: classBoardServerReady ? "게시판 관리 열기" : "연결 상태 보기",
+    menu: [{ id: "class-board", label: classBoardServerReady ? "공지·자리바꾸기" : "게시판·자리 연결 상태" }],
     connection: {
       studentFeatures: ["우리 반 게시판의 학생 활동 화면", "학급 단위 자리바꾸기 질문과 참여"],
       missingManagement: ["교사용 게시판 운영 설정", "자리바꾸기 새 활동 준비와 명부 변경 후 다시 준비"],

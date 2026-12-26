@@ -36,6 +36,8 @@ export function StudentBalanceGame({ preview = false, onBack, onVillageBack, onE
   const reviewRef = useRef<HTMLHeadingElement>(null);
   const resultRef = useRef<HTMLHeadingElement>(null);
   const stepMounted = useRef(false);
+  const currentGame = useRef<string | null>(null);
+  const requestNumber = useRef(0);
   const questions = game?.questions ?? previewQuestions;
   useEffect(() => {titleRef.current?.focus();}, []);
   useEffect(() => {
@@ -48,13 +50,20 @@ export function StudentBalanceGame({ preview = false, onBack, onVillageBack, onE
   }, [game?.state]);
   const refresh = useCallback(async (preserveError = false) => {
     if (preview) return;
+    const request = ++requestNumber.current;
     if (!preserveError) setError("");
     try {
       const result = await call<Record<string,never>,GameState>("getStudentBalanceGame", {});
+      if (request !== requestNumber.current) return;
+      if (currentGame.current !== result.gameId) {
+        setNames([]); setChoices([]); setReview(false); setIndex(0); setPendingLeave(null);
+      }
+      currentGame.current = result.gameId;
       setGame(result);
       setChoices((draft) => result.choices ?? draft);
       if (result.choices) { setReview(false); setIndex(0); }
     } catch (caught) {
+      if (request !== requestNumber.current) return;
       const invalidSession = ["permission-denied","unauthenticated"].includes(balanceGameErrorCode(caught));
       if (invalidSession) {setGame(null);setChoices([]);setNames([]);}
       if (!preserveError || invalidSession) setError(balanceGameErrorText(caught));
@@ -71,7 +80,13 @@ export function StudentBalanceGame({ preview = false, onBack, onVillageBack, onE
       if (!active || !classId) return;
       unsubscribe = onSnapshot(doc(db, "classes", classId, "balanceGamePublic", "progress"), (snapshot) => {
         const data = snapshot.data();
-        if (!data) return;
+        if (!active) return;
+        if (!data) { setNames([]); setRealtimeError(true); return; }
+        if (data.gameId && data.gameId !== game.gameId) {
+          setNames([]); setChoices([]); setReview(false); setIndex(0); setGame(null);
+          void refresh();
+          return;
+        }
         setNames(Array.isArray(data.completedNames) ? data.completedNames.filter((name): name is string => typeof name === "string") : []);
         setRealtimeError(false);
         if (typeof data.completedCount === "number" && typeof data.participantCount === "number") {
@@ -79,8 +94,12 @@ export function StudentBalanceGame({ preview = false, onBack, onVillageBack, onE
             ...(data.state === "matching" ? {state:"matching",canSubmit:false} : {})} : old);
         }
         if (data.state === "complete" || data.state === "failed") void refresh(data.state === "failed");
-      }, () => { setRealtimeError(true); });
-    }).catch(() => { setRealtimeError(true); });
+      }, () => {
+        if (!active) return;
+        setNames([]); setRealtimeError(true);
+        void refresh();
+      });
+    }).catch(() => { if (active) { setNames([]); setRealtimeError(true); } });
     return () => { active = false; unsubscribe(); };
   }, [preview, refresh, game?.gameId]);
 
@@ -90,10 +109,10 @@ export function StudentBalanceGame({ preview = false, onBack, onVillageBack, onE
       setNames(["햇살이","구름이","초록이","바람이"]);
       setReview(false); return;
     }
-    if (choices.length !== questions.length || busy || game?.canSubmit === false) return;
+    if (!game?.gameId || choices.length !== questions.length || busy || !game.canSubmit) return;
     setBusy(true); setError("");
     try {
-      await call<{choices:Choice[]},{submitted:boolean}>("submitBalanceGameChoices", {choices});
+      await call<{choices:Choice[];gameId:string},{submitted:boolean}>("submitBalanceGameChoices", {choices, gameId:game.gameId});
       await refresh();
     } catch (caught) {
       setError(balanceGameErrorText(caught));
@@ -101,8 +120,9 @@ export function StudentBalanceGame({ preview = false, onBack, onVillageBack, onE
     } finally { setBusy(false); }
   }
   async function retryMatching() {
+    if (busy || !game?.canRetry || !game.gameId) return;
     setBusy(true); setError("");
-    try { await call<Record<string,never>,{submitted:boolean}>("retryStudentBalanceMatching", {}); await refresh(); }
+    try { await call<{gameId:string},{submitted:boolean}>("retryStudentBalanceMatching", {gameId:game.gameId}); await refresh(); }
     catch (caught) { setError(balanceGameErrorText(caught)); await refresh(true); }
     finally { setBusy(false); }
   }
@@ -165,7 +185,7 @@ export function StudentBalanceGame({ preview = false, onBack, onVillageBack, onE
           </div>{game?.canRetry && <WorldButton onClick={() => void retryMatching()} disabled={busy}>{busy ? "다시 시도하고 있어요…" : "짝 정하기 다시 시도"}</WorldButton>}
         </WorldPaper>}
         {state === "complete" && <WorldPaper className="balance-result"><div aria-live="polite"><WorldPixelIcon name="sprout" /><h2 ref={resultRef} tabIndex={-1}>{preview ? "미리보기 예시 짝" : "오늘의 짝을 만났어요"}</h2>
-          <p>{preview ? "화면 예시예요. 실제 학생의 응답이나 AI가 만든 결과가 아니에요." : "밸런스 선택이 비슷한 친구와 짝이 되었어요. 서로의 취향을 알아가는 작은 활동이에요."}</p><strong className="world-state">{game?.partnerName ?? "짝 정보를 불러오고 있어요"}</strong></div></WorldPaper>}
+          <p>{preview ? "화면 예시예요. 실제 짝은 서로의 선택을 바탕으로 정해요." : "밸런스 선택이 비슷한 친구와 짝이 되었어요. 서로의 취향을 알아가는 작은 활동이에요."}</p><strong className="world-state">{game?.partnerName ?? "짝 정보를 불러오고 있어요"}</strong></div></WorldPaper>}
         {(preview || game?.gameId) && <WorldPaper className="balance-game-progress"><section aria-labelledby="balance-progress-title">
           <h2 id="balance-progress-title">선택을 마친 친구</h2>
           {names.length ? <ul>{names.map((name,nameIndex) => <li className="world-state" key={`${name}-${nameIndex}`}>{name}</li>)}</ul> : <p>아직 선택을 마친 친구가 없어요.</p>}

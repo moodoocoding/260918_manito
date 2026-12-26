@@ -13,6 +13,8 @@ if (process.env.GCLOUD_PROJECT !== "demo-manitto" ||
 initializeAdminApp({ projectId: "demo-manitto" });
 const adminAuth = getAdminAuth();
 const db = getFirestore();
+if ((await db.doc("system/pilotRequired").get()).exists) throw new Error("Use an empty demo environment.");
+await db.doc("system/development").set({virtualOnly:true});
 const teacherUid = `demo-teacher-${Date.now()}`;
 await adminAuth.createUser({ uid: teacherUid, email: `${teacherUid}@example.test` });
 await adminAuth.setCustomUserClaims(teacherUid, { role: "teacher", teacherVerified: true });

@@ -39,7 +39,7 @@ export const registerStudents = onCall(
     const classRef = db.doc(`classes/${classId}`);
     const commandRef = classRef.collection("commands").doc(requestId);
     const [classBefore, existing] = await Promise.all([classRef.get(), commandRef.get()]);
-    assertClassTeacher(classBefore.data(), teacherUid);
+    await assertClassTeacher(classBefore.data(), teacherUid);
     if (existing.exists) {
       assertSameCommand(existing.data(), "registerStudents", teacherUid, fingerprint);
       return {
@@ -84,7 +84,7 @@ export const registerStudents = onCall(
         transaction.get(commandRef),
         ...plans.map((plan) => transaction.get(db.doc(`studentCredentialLookups/${plan.lookupDigest}`))),
       ]);
-      assertClassTeacher(classSnapshot.data(), teacherUid);
+      await assertClassTeacher(classSnapshot.data(), teacherUid, undefined, transaction);
       if (commandSnapshot.exists) {
         assertSameCommand(commandSnapshot.data(), "registerStudents", teacherUid, fingerprint);
         return;

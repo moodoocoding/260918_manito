@@ -27,9 +27,46 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/classes/$(classId)/members/$(studentUid));
     }
 
-    function isClassTeacher(classId) {
+    function virtualDevelopment() {
+      return !exists(/databases/$(database)/documents/system/pilotRequired)
+        && get(/databases/$(database)/documents/system/development).data.virtualOnly == true;
+    }
+
+    function pilotReady() {
+      let policy = get(/databases/$(database)/documents/system/pilotRequired).data;
+      return policy.enabled == true && policy.policyVersion == 'v1'
+        && policy.transfers is list && policy.transfers.hasOnly(['ai', 'schooldoc'])
+        && policy.transfers.size() == policy.transfers.toSet().size();
+    }
+
+    function pilotAllowed(classId, features) {
+      let data = classRecord(classId).data;
+      return (!('pilot' in data) && virtualDevelopment())
+        || ('pilot' in data && data.pilot is map && data.pilot.active == true
+          && (virtualDevelopment() || pilotReady())
+          && data.pilot.policyVersion == 'v1'
+          && data.pilot.teacherUid is string && data.pilot.teacherUid.matches('[^/]{1,128}')
+          && data.pilot.teacherUid in data.teacherUids
+          && get(/databases/$(database)/documents/teachers/$(data.pilot.teacherUid)).data.verificationStatus == 'verified'
+          && get(/databases/$(database)/documents/teachers/$(data.pilot.teacherUid)).data.pilotApproved == true
+          && (isStudent() ? request.auth.token.pilotVersion == 'v1'
+            && (('schoolYear' in data && data.schoolYear is int
+              && request.time < timestamp.date(data.schoolYear + 1, 2, 28) + duration.value(15, 'h'))
+              || (!('schoolYear' in data) && virtualDevelopment())) : request.auth.uid == data.pilot.teacherUid)
+          && data.pilot.services is list
+          && data.pilot.services.hasOnly(['manitto','board','balance','ai','mail','tasks','schooldoc'])
+          && data.pilot.services.size() == data.pilot.services.toSet().size()
+          && data.pilot.services.hasAll(features)
+          && (!('selectedServices' in data.pilot) || (data.pilot.selectedServices is list
+            && data.pilot.selectedServices.hasOnly(['manitto','board','balance','mail','tasks','schooldoc'])
+            && data.pilot.selectedServices.size() == data.pilot.selectedServices.toSet().size()
+            && data.pilot.selectedServices.hasAll(features))));
+    }
+
+    function isClassTeacher(classId, features) {
       return isTeacher()
         && classRecord(classId).data.status == 'active'
+        && pilotAllowed(classId, features)
         && request.auth.uid in classRecord(classId).data.teacherUids;
     }
 
@@ -39,16 +76,22 @@ service cloud.firestore {
         && request.auth.token.memberId == studentUid;
     }
 
-    function isActiveClassStudent(classId, studentUid) {
+    function isActiveClassStudent(classId, studentUid, features) {
       return isSelf(studentUid)
         && request.auth.token.classId == classId
+        && classRecord(classId).data.status == 'active'
+        && pilotAllowed(classId, features)
         && memberRecord(classId, studentUid).data.accessStatus == 'active'
         && memberRecord(classId, studentUid).data.sessionVersion == request.auth.token.sessionVersion;
     }
 
     function isRoundParticipant(classId, roundId, studentUid) {
-      return isActiveClassStudent(classId, studentUid)
-        && exists(/databases/$(database)/documents/classes/$(classId)/rounds/$(roundId)/participants/$(studentUid))
+      return isActiveClassStudent(classId, studentUid, ['manitto'])
+        && activeParticipant(classId, roundId, studentUid);
+    }
+
+    function activeParticipant(classId, roundId, studentUid) {
+      return exists(/databases/$(database)/documents/classes/$(classId)/rounds/$(roundId)/participants/$(studentUid))
         && get(/databases/$(database)/documents/classes/$(classId)/rounds/$(roundId)/participants/$(studentUid)).data.participationStatus == 'active';
     }
 
@@ -61,12 +104,12 @@ service cloud.firestore {
     }
 
     match /classes/{classId} {
-      allow read: if isClassTeacher(classId);
+      allow read: if isClassTeacher(classId, []);
       allow write: if false;
 
       match /members/{studentUid} {
-        allow read: if isClassTeacher(classId)
-          || isActiveClassStudent(classId, studentUid);
+        allow read: if isClassTeacher(classId, [])
+          || isActiveClassStudent(classId, studentUid, []);
         allow write: if false;
 
         match /teacherMailReceipts/{mailId} {
@@ -90,8 +133,7 @@ service cloud.firestore {
 
       match /balanceGamePublic/{progressId} {
         allow read: if progressId == 'progress'
-          && isActiveClassStudent(classId, request.auth.uid)
-          && classRecord(classId).data.status == 'active'
+          && isActiveClassStudent(classId, request.auth.uid, ['balance'])
           && request.auth.uid in get(/databases/$(database)/documents/classes/$(classId)/balanceGameSecrets/current).data.participantUids;
         allow write: if false;
       }
@@ -104,13 +146,13 @@ service cloud.firestore {
       }
 
       match /rounds/{roundId} {
-        allow read: if isClassTeacher(classId)
+        allow read: if isClassTeacher(classId, ['manitto'])
           || (isStudent()
             && isRoundParticipant(classId, roundId, request.auth.uid));
         allow write: if false;
 
         match /participants/{studentUid} {
-          allow read: if isClassTeacher(classId)
+          allow read: if isClassTeacher(classId, ['manitto'])
             || isRoundParticipant(classId, roundId, studentUid);
           allow write: if false;
         }
@@ -118,7 +160,8 @@ service cloud.firestore {
         match /balanceGamePublic/{progressId} {
           // This document contains only completion names and aggregate counts.
           allow read: if progressId == 'progress'
-            && isRoundParticipant(classId, roundId, request.auth.uid);
+            && isActiveClassStudent(classId, request.auth.uid, ['manitto','balance'])
+            && activeParticipant(classId, roundId, request.auth.uid);
           allow write: if false;
         }
 
@@ -193,7 +236,7 @@ service cloud.firestore {
       }
 
       match /auditLogs/{logId} {
-        allow read: if isClassTeacher(classId);
+        allow read: if isClassTeacher(classId, []);
         allow write: if false;
       }
 
