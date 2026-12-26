@@ -3449,6 +3449,19 @@ a {
   border-color: #dbeafe;
 }
 
+.teacher-unknown-messages {
+  margin-top: 8px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--border-subtle);
+  display: grid;
+  gap: 10px;
+}
+
+.teacher-unknown-messages h5 {
+  font-size: 0.92rem;
+  color: var(--text-secondary);
+}
+
 /* Teacher Rounds Setup Wizard & Lists */
 .teacher-page-form {
   max-width: 860px;

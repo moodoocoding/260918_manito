@@ -143,9 +143,54 @@ export const reissueMissingCards = onCall(
   },
 );
 
+type ReissuedCardsResult = {
+  reissuedCount: number;
+  cards: Array<{ studentUid: string; displayName: string; cardCode: string }>;
+};
+
+function buildReissuedCards(
+  classId: string,
+  studentUids: string[],
+  pairs: Array<[FirebaseFirestore.DocumentSnapshot, FirebaseFirestore.DocumentSnapshot]>,
+): ReissuedCardsResult {
+  const cards: Array<{ studentUid: string; displayName: string; cardCode: string }> = [];
+  for (const [index, [member, credential]] of pairs.entries()) {
+    if (!member.exists || !credential.exists || credential.get("classId") !== classId) {
+      throw new HttpsError("failed-precondition", "재발급된 카드 정보를 확인할 수 없어요.");
+    }
+    if (member.get("sessionVersion") !== credential.get("sessionVersion")) {
+      throw new HttpsError("failed-precondition", "카드 상태를 새로고침한 뒤 다시 시도해 주세요.");
+    }
+    const encrypted = credential.get("encryptedCardCode");
+    if (typeof encrypted !== "string") {
+      throw new HttpsError("failed-precondition", "재발급된 카드 정보를 확인할 수 없어요.");
+    }
+    let cardCode: string;
+    try {
+      cardCode = decryptCardCode(encrypted);
+    } catch {
+      throw new HttpsError("failed-precondition", "재발급된 카드 정보를 복호화할 수 없어요.");
+    }
+    cards.push({
+      studentUid: studentUids[index],
+      displayName: String(member.get("displayName")),
+      cardCode,
+    });
+  }
+  return { reissuedCount: cards.length, cards };
+}
+
+function storedReissueStudentUids(data: FirebaseFirestore.DocumentData | undefined, fallback: string[]): string[] {
+  const result = data?.result as { studentUids?: unknown } | undefined;
+  if (Array.isArray(result?.studentUids) && result.studentUids.every((id): id is string => typeof id === "string")) {
+    return result.studentUids;
+  }
+  return fallback;
+}
+
 export const reissueStudentCards = onCall(
   { timeoutSeconds: 120, memory: "512MiB", secrets: [cardPrintKey] },
-  async (request): Promise<{ reissuedCount: number; cards: Array<{ studentUid: string; displayName: string; cardCode: string }> }> => {
+  async (request): Promise<ReissuedCardsResult> => {
     const teacherUid = await requireVerifiedTeacher(request);
     const input = requireRecord(request.data);
     const classId = requireDocumentId(input.classId, "학급");
@@ -158,8 +203,18 @@ export const reissueStudentCards = onCall(
     await assertClassTeacher(classBefore.data(), teacherUid);
     if (existing.exists) {
       assertSameCommand(existing.data(), "reissueStudentCards", teacherUid, fingerprint);
-      const cached = existing.data()?.result as { reissuedCount: number; cards: Array<{ studentUid: string; displayName: string; cardCode: string }> };
-      if (cached) return cached;
+      const retryUids = storedReissueStudentUids(existing.data(), studentUids);
+      return db.runTransaction(async (tx) => {
+        const [classDoc, ...pairs] = await Promise.all([
+          tx.get(classRef),
+          ...retryUids.map(async (uid) => Promise.all([
+            tx.get(classRef.collection("members").doc(uid)),
+            tx.get(db.doc(`studentCredentials/${uid}`)),
+          ])),
+        ]);
+        await assertClassTeacher(classDoc.data(), teacherUid, undefined, tx);
+        return buildReissuedCards(classId, retryUids, pairs);
+      });
     }
 
     const usedLoginIds = new Set<string>();
@@ -199,8 +254,15 @@ export const reissueStudentCards = onCall(
       await assertClassTeacher(classDoc.data(), teacherUid, undefined, tx);
       if (command.exists) {
         assertSameCommand(command.data(), "reissueStudentCards", teacherUid, fingerprint);
-        const cached = command.data()?.result as { reissuedCount: number; cards: Array<{ studentUid: string; displayName: string; cardCode: string }> };
-        if (cached) return cached;
+        const retryUids = storedReissueStudentUids(command.data(), studentUids);
+        const pairs: Array<[FirebaseFirestore.DocumentSnapshot, FirebaseFirestore.DocumentSnapshot]> =
+          retryUids.length === plans.length && retryUids.every((id, index) => id === plans[index].studentUid)
+            ? rows.map(([member, credential]) => [member, credential])
+            : await Promise.all(retryUids.map(async (uid) => Promise.all([
+              tx.get(classRef.collection("members").doc(uid)),
+              tx.get(db.doc(`studentCredentials/${uid}`)),
+            ])));
+        return buildReissuedCards(classId, retryUids, pairs);
       }
       const cards: Array<{ studentUid: string; displayName: string; cardCode: string }> = [];
       for (const [index, row] of rows.entries()) {
@@ -209,12 +271,15 @@ export const reissueStudentCards = onCall(
           || member.get("accessStatus") !== "active") {
           throw new HttpsError("permission-denied", "입장 가능한 이 학급 학생만 재발급할 수 있어요.");
         }
+        if (member.get("sessionVersion") !== credential.get("sessionVersion")) {
+          throw new HttpsError("failed-precondition", "카드 상태가 바뀌었어요. 새로고침한 뒤 다시 시도해 주세요.");
+        }
         if (newLookup.exists) {
           throw new HttpsError("aborted", "새 카드 코드가 겹쳤어요. 다시 시도해 주세요.");
         }
         const plan = plans[index];
         const oldLookupDigest = credential.get("lookupDigest");
-        if (typeof oldLookupDigest === "string" && oldLookupDigest) {
+        if (typeof oldLookupDigest === "string" && oldLookupDigest && oldLookupDigest !== plan.lookupDigest) {
           tx.delete(db.doc(`studentCredentialLookups/${oldLookupDigest}`));
         }
         const nextSessionVersion = Number(member.get("sessionVersion") ?? 0) + 1;
@@ -251,7 +316,7 @@ export const reissueStudentCards = onCall(
         status: "succeeded",
         requestedBy: teacherUid,
         inputFingerprint: fingerprint,
-        result,
+        result: { reissuedCount: cards.length, studentUids },
         createdAt: FieldValue.serverTimestamp(),
       });
       tx.create(classRef.collection("auditLogs").doc(), {

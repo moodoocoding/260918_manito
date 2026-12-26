@@ -48,3 +48,23 @@ test("teacher management of mailbox, board and tasks stays closed by default and
     assert.equal(demo.teacherServiceCatalog.find((service) => service.id === id).operational, true);
   }
 });
+
+test("class-board status depends only on VITE_CLASS_BOARD_READY and not VITE_SCHOOLDOC_TEACHER_READY", async () => {
+  const schooldocOnlySrc = outputText.replaceAll(
+    "import.meta.env",
+    "({ VITE_SCHOOLDOC_TEACHER_READY: 'true', VITE_CLASS_BOARD_READY: 'false' })",
+  );
+  const schooldocOnly = await import(`data:text/javascript;base64,${Buffer.from(schooldocOnlySrc).toString("base64")}`);
+  const boardUnready = schooldocOnly.teacherServiceCatalog.find((service) => service.id === "class-board");
+  assert.equal(boardUnready.status, "교사 관리 연결 필요");
+  assert.equal(boardUnready.operational, false);
+
+  const boardReadySrc = outputText.replaceAll(
+    "import.meta.env",
+    "({ VITE_CLASS_BOARD_READY: 'true' })",
+  );
+  const boardReady = await import(`data:text/javascript;base64,${Buffer.from(boardReadySrc).toString("base64")}`);
+  const boardOperational = boardReady.teacherServiceCatalog.find((service) => service.id === "class-board");
+  assert.equal(boardOperational.status, "학급별 관리");
+  assert.equal(boardOperational.operational, true);
+});

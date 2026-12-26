@@ -61,9 +61,13 @@ export const teacherDemoTasks = onCall(async (request) => {
   });
 });
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
 export async function approvedSchooldocLink(tx: FirebaseFirestore.Transaction,
-  group: FirebaseFirestore.DocumentSnapshot, members: string[][]) {
-  if (!hasPilotAccess(group.data(),"tasks") || !await pilotTeacherVerified(group.data(), tx, "schooldoc")) unlinked();
+  group: FirebaseFirestore.DocumentSnapshot, members: string[][], owner?: string) {
+  if (!hasPilotAccess(group.data(),"tasks", owner) || !await pilotTeacherVerified(group.data(), tx, "schooldoc", owner)) unlinked();
   const link = (await tx.get(group.ref.collection("taskConnections").doc("schooldoc"))).data();
   return verifiedSchooldocLink(link, group.id, members);
 }
@@ -84,12 +88,15 @@ export const teacherLinkedTasks = onCall({secrets:local ? [] : [students,teacher
     const roster = await tx.get(ref.collection("members").limit(41));
     if (group.get("memberCount")!==roster.size) unlinked();
     const members = roster.docs.map(d=>[d.id,d.get("displayName")]);
-    const board = await approvedSchooldocLink(tx,group,members);
-    const credentials = requireRecord(teachers.value()[classId]);
-    const config = requireRecord(students.value()[classId]);
-    if (credentials.boardId !== config.boardId) unlinked();
-    return schooldocBinding(board,members,{...config,teacherUid:credentials.teacherUid,
-      accessToken:credentials.accessToken,expiresAt:credentials.expiresAt},{teacher:uid});
+    const board = await approvedSchooldocLink(tx,group,members,uid);
+    const teacherMap = teachers.value();
+    const studentMap = students.value();
+    const rawCredentials = isPlainRecord(teacherMap) && Object.hasOwn(teacherMap, classId) ? teacherMap[classId] : undefined;
+    const rawConfig = isPlainRecord(studentMap) && Object.hasOwn(studentMap, classId) ? studentMap[classId] : undefined;
+    if (!isPlainRecord(rawCredentials) || !isPlainRecord(rawConfig)) unlinked();
+    if (rawCredentials.boardId !== rawConfig.boardId) unlinked();
+    return schooldocBinding(board,members,{...rawConfig,teacherUid:rawCredentials.teacherUid,
+      accessToken:rawCredentials.accessToken,expiresAt:rawCredentials.expiresAt},{teacher:uid});
   });
   return teacherSchooldoc(authorize,input);
 });
@@ -117,7 +124,10 @@ export const studentTasks = onCall({secrets:local ? [] : [students]},async (requ
     if (!isDemo()) {
       const members = roster.docs.map(d => [d.id,d.get("displayName")]);
       const board = await approvedSchooldocLink(tx,group,members);
-      return {kind:"remote" as const,identity,link:schooldocBinding(board,members,students.value()[group.id],{student:uid})};
+      const studentMap = students.value();
+      const rawConfig = isPlainRecord(studentMap) && Object.hasOwn(studentMap, group.id) ? studentMap[group.id] : undefined;
+      if (!isPlainRecord(rawConfig)) unlinked();
+      return {kind:"remote" as const,identity,link:schooldocBinding(board,members,rawConfig,{student:uid})};
     }
     const checksRef = classRef.collection("demoTaskChecks").doc(uid);
     const [board, previous] = await tx.getAll(classRef.collection("demoTasks").doc("board"),checksRef);

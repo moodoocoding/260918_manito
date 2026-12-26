@@ -129,3 +129,21 @@
 - 로컬 빌드 결과와 Vite 캐시, Firestore 디버그 로그를 정리했다. 접근성 도구의 임시 DLL 두 개는 Windows가 삭제를 거부했다. 두 파일 모두 Git 제외 경로에 있다. 실제 환경 파일과 비밀 설정이 추가되지 않도록 제외 규칙을 보강하고 빈 설정 예시는 유지했다. 기존 Schooldoc 과제 주소에 포함된 보드 식별자 4곳은 문서에서 자리표시자로 바꿨다. 과거 Git 이력이나 외부 보드 주소 자체는 변경하지 않았다.
 - 직전 Node 22 검증은 단위 59건·규칙 21건·통합 50건과 브라우저 4개 시나리오가 통과했다. 이번 정리에서는 Node 24에서 빌드와 단위 59건을 다시 통과했다. Vite의 큰 번들 경고가 남았다. 소스와 실제 학급 데이터는 이번 정리에서 변경하지 않았다.
 - GitHub `main`과 로컬이 `edd074e`로 같은 것을 확인했다. 이번 반영 대상은 [저장소 main](https://github.com/moodoocoding/260918_manito/tree/main)이다. Firebase 함수·Rules·인덱스, 메일 발송 및 Schooldoc 운영 설정은 별도 작업이다. 웹 자동 배포만으로 Firebase의 새 기능이 활성화되지는 않는다.
+
+## 2026-12-27 · 코드 감사 발견 오류 8건 일괄 수정
+
+기준 `235d5b1` · [여섯 관점 사전·사후 검토](design-reviews/2026-12-27-code-audit-fixes.md)
+
+- **백엔드 수정 (`functions/src/`)**:
+  - `rounds/teacherStudentStatus.ts`: `getTeacherStudentDetail`이 존재하지 않던 `assignments` 대신 `assignmentSecrets` 컬렉션을 조회하도록 수정해 교사 상태 확인 2개 대화방의 상대 학생 이름 누락을 해결했다.
+  - `classes/printStudentCards.ts`: `reissueStudentCards`가 `commands/{requestId}`에 평문 `cardCode`를 저장하지 않도록 제거(`{ reissuedCount, studentUids }`만 저장)하고, 멱등 재시도 시 `studentCredentials`의 암호문을 복호화해 반환하도록 개선했다. 세션 버전 일치 검사와 동일 `lookupDigest` 삭제 방지도 보강했다.
+  - `classes/taskConnection.ts`, `classes/schooldoc.ts`: `approvedSchooldocLink`에 선택적 `owner` 인자를 추가해 `teacherLinkedTasks`에서 교사 UID를 전달하도록 수정(2월 28일 학생 만료 조건이 교사를 차단하는 결함 해결)했고, 시크릿 설정 누락 시 `invalid-argument` 대신 `failed-precondition`을 일관되게 반환하도록 교정했다.
+  - `rounds/flow.ts`: `getAssignmentsForTeacher`에서 종료된 시즌(`revealed`, `archived`, `cancelled`)의 삭제된 학생 이름을 `"등록 해제 학생"`으로 표시하도록 보완하고, 진행 중 시즌의 무결성 검사는 유지했다.
+  - `classes/createClass.ts`: `updateClassInfo`의 기존 `classCodes` 조회를 트랜잭션 내부로 옮겨 동시 수정 시 이전 활성 코드 잔존 가능성을 제거했다.
+- **프런트엔드·설정 수정 (`web/`)**:
+  - `web/src/teacherNavigation.ts`: `class-board` 카드 상태 문구에서 복사-붙여넣기 오류(`teacherTasksLinked ? "Schooldoc 연동"`)를 제거했다.
+  - `web/src/TeacherStudentStatus.tsx`, `web/src/style.css`: 동명이인 오분류를 유발하던 `message.senderName === studentName` 비교를 `message.direction === "sent"`로 수정하고, `conversation === "unknown"` 쪽지가 누락되지 않도록 조건부 섹션(`.teacher-unknown-messages`)을 추가했다.
+  - `web/.env.example`: 누락된 `VITE_CLASS_BOARD_READY=false`를 추가했다.
+- **검증 결과**:
+  - `git diff --check`, `npm run build`(Functions `tsc` + Web `tsc -b && vite build`), 함수 단위 테스트 **35/35**, 웹·카드·과제·내비 단위 테스트 **27/27**(총 62건) 통과.
+  - 미확인: 현재 로컬 macOS에 Java Runtime이 없어 Firebase Emulator 기반 Rules·통합·브라우저 검증은 미실시. Git 커밋·푸시 및 Firebase/Vercel 배포 미실시.

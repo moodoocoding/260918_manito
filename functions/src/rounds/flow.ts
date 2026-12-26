@@ -374,19 +374,20 @@ export const getAssignmentsForTeacher = onCall(async (request) => {
   const participantIds = new Set(participants.docs.map((doc) => doc.id));
   const receiverIds = assignments.docs.map((doc) => doc.get("receiverUid") as unknown);
   const names = new Map(members.docs.map((doc) => [doc.id, doc.get("displayName") as string]));
+  const ended = ["revealed", "archived", "cancelled"].includes(String(roundDoc.get("status") ?? ""));
   if (participantIds.size < 4 || participantIds.size !== roundDoc.get("participantCount")
     || assignments.size !== participantIds.size
     || new Set(receiverIds).size !== participantIds.size
     || assignments.docs.some((doc, index) => !participantIds.has(doc.id)
       || typeof receiverIds[index] !== "string" || !participantIds.has(receiverIds[index] as string)
       || doc.id === receiverIds[index]
-      || !names.has(doc.id) || !names.has(receiverIds[index] as string))) {
+      || (!ended && (!names.has(doc.id) || !names.has(receiverIds[index] as string))))) {
     throw new HttpsError("failed-precondition", "배정 상태를 확인할 수 없어요. 시즌을 중단하고 관리자에게 문의해 주세요.");
   }
   return { participantCount: participantIds.size,
     assignments: assignments.docs.map((doc, index) => ({ giverUid: doc.id,
-      giverName: names.get(doc.id), receiverUid: receiverIds[index],
-      receiverName: names.get(receiverIds[index] as string) })) };
+      giverName: names.get(doc.id) ?? "등록 해제 학생", receiverUid: receiverIds[index],
+      receiverName: names.get(receiverIds[index] as string) ?? "등록 해제 학생" })) };
 });
 
 export const deleteRound = onCall(async (request) => {

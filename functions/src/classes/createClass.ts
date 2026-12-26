@@ -130,30 +130,25 @@ export const updateClassInfo = onCall(async (request) => {
   const fingerprint = inputFingerprint({ classId, name, schoolYear, gradeBand, ...(newClassCode ? { newClassCode } : {}) });
   const classRef = db.doc(`classes/${classId}`);
   const commandRef = classRef.collection("commands").doc(requestId);
-
-  // 현재 활성 학급 코드 조회
-  const existingCodesSnapshot = await db.collection("classCodes").where("classId", "==", classId).get();
-  const currentActiveCodeDoc = existingCodesSnapshot.docs.find((doc) => doc.get("status") === "active");
-  const currentActiveCode = currentActiveCodeDoc ? currentActiveCodeDoc.id : "";
-  const codeChanged = Boolean(newClassCode && newClassCode !== currentActiveCode);
-
   const newClassCodeRef = newClassCode ? db.doc(`classCodes/${newClassCode}`) : null;
+  const existingCodesQuery = db.collection("classCodes").where("classId", "==", classId);
 
   return db.runTransaction(async (transaction) => {
-    const gets: Array<Promise<any>> = [
+    const [classSnapshot, command, existingCodesSnapshot, newCodeRecord] = await Promise.all([
       transaction.get(classRef),
       transaction.get(commandRef),
-    ];
-    if (codeChanged && newClassCodeRef) {
-      gets.push(transaction.get(newClassCodeRef));
-    }
-
-    const [classSnapshot, command, newCodeRecord] = await Promise.all(gets);
+      transaction.get(existingCodesQuery),
+      newClassCodeRef ? transaction.get(newClassCodeRef) : Promise.resolve(null),
+    ]);
     await assertClassTeacher(classSnapshot.data(), teacherUid, undefined, transaction);
     if (command.exists) {
       assertSameCommand(command.data(), "updateClassInfo", teacherUid, fingerprint);
       return command.get("result") as { classId: string; name: string; schoolYear: number; gradeBand: string; classCode: string };
     }
+
+    const currentActiveCodeDoc = existingCodesSnapshot.docs.find((doc) => doc.get("status") === "active");
+    const currentActiveCode = currentActiveCodeDoc ? currentActiveCodeDoc.id : "";
+    const codeChanged = Boolean(newClassCode && newClassCode !== currentActiveCode);
 
     if (codeChanged && newCodeRecord?.exists) {
       const existingClassId = newCodeRecord.get("classId");

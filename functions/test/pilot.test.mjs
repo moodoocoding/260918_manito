@@ -34,10 +34,27 @@ test("closed, malformed and suspended policies never grant pilot access", () => 
 });
 
 test("school year ends at midnight after February 28 in Korea",async()=>{
-  const {studentYearOpen} = await import("../lib/shared/pilot.js");
+  const {studentYearOpen, pilotTeacherVerified} = await import("../lib/shared/pilot.js");
   for (const year of [2026,2027]) {
     const end=Date.UTC(year+1,1,28,15);
     assert.equal(studentYearOpen(year,end-1),true);
     assert.equal(studentYearOpen(year,end),false);
   }
+  const docs = new Map([
+    ["system/pilotRequired", {enabled:true, policyVersion:"v1", transfers:["schooldoc"]}],
+    ["teachers/owner", {verificationStatus:"verified", pilotApproved:true}],
+  ]);
+  const tx = {
+    get: async (ref) => ({
+      data: () => docs.get(ref.path),
+      get: (field) => docs.get(ref.path)?.[field],
+    }),
+  };
+  const expiredClass = {
+    schoolYear: 2020,
+    teacherUids: ["owner"],
+    pilot: {active:true, teacherUid:"owner", policyVersion:"v1", services:["tasks", "schooldoc"]},
+  };
+  assert.equal(await pilotTeacherVerified(expiredClass, tx, "schooldoc"), false);
+  assert.equal(await pilotTeacherVerified(expiredClass, tx, "schooldoc", "owner"), true);
 });

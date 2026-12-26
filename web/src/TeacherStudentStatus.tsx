@@ -131,7 +131,24 @@ export function TeacherStudentStatus({classId, roundId, loadStatus = fetchStatus
           }
           return m.direction === "received";
         });
+        const classifiedIds = new Set([...caredForMessages, ...carerMessages].map((m) => m.messageId));
+        const unknownMessages = detail.messages.filter((m) => !classifiedIds.has(m.messageId));
         const activeMessages = mailSide === "caredFor" ? caredForMessages : carerMessages;
+        const renderMessageItem = (message: Detail["messages"][number]) => {
+          const isSentByThisStudent = message.direction === "sent";
+          return (
+            <li key={message.messageId} className={`teacher-msg-item ${isSentByThisStudent ? "sent-by-student" : "sent-by-partner"}`}>
+              <div className="teacher-msg-meta">
+                <span className={`teacher-msg-badge ${isSentByThisStudent ? "is-sender" : "is-partner"}`}>
+                  {isSentByThisStudent ? "내가 보냄 📤" : `${message.senderName} 📥`}
+                </span>
+                <span className="teacher-msg-direction">{message.senderName} → {message.receiverName}</span>
+                <small>{message.date} · {messageStatusLabels[message.status] ?? message.status}</small>
+              </div>
+              <p className="teacher-msg-content">{message.text}</p>
+            </li>
+          );
+        };
 
         return <>
           <p className="field-help">이 학생의 쪽지 대화를 학생 화면과 동일하게 2개의 대화방으로 분리하여 보여줘요. 이 열람은 기록됩니다.</p>
@@ -142,7 +159,7 @@ export function TeacherStudentStatus({classId, roundId, loadStatus = fetchStatus
               aria-pressed={mailSide === "caredFor"}
               onClick={() => setMailSide("caredFor")}
             >
-              내가 챙기는 친구 {detail.targetDisplayName ? `(${detail.targetDisplayName})` : ""} · {caredForMessages.length}건
+              내가 챙기는 친구{detail.targetDisplayName ? ` (${detail.targetDisplayName})` : ""} · {caredForMessages.length}건
             </button>
             <button
               type="button"
@@ -150,19 +167,19 @@ export function TeacherStudentStatus({classId, roundId, loadStatus = fetchStatus
               aria-pressed={mailSide === "carer"}
               onClick={() => setMailSide("carer")}
             >
-              나를 챙겨주는 친구 {detail.carerDisplayName ? `(${detail.carerDisplayName})` : ""} · {carerMessages.length}건
+              나를 챙겨주는 친구{detail.carerDisplayName ? ` (${detail.carerDisplayName})` : ""} · {carerMessages.length}건
             </button>
           </div>
           <div className="teacher-conversation-hint">
             {mailSide === "caredFor" ? (
               <p>
-                💌 <strong>{studentName}</strong>이(가) 수호천사로서 챙기는 친구{" "}
-                <strong>{detail.targetDisplayName ? `[${detail.targetDisplayName}]` : ""}</strong>에게 보낸 쪽지와 상대방의 답장 대화예요.
+                💌 <strong>{studentName}</strong>이(가) 수호천사로서 챙기는 친구
+                {detail.targetDisplayName ? <> <strong>[{detail.targetDisplayName}]</strong></> : null}에게 보낸 쪽지와 상대방의 답장 대화예요.
               </p>
             ) : (
               <p>
-                🤫 <strong>{studentName}</strong>을(를) 챙겨주는 마니또{" "}
-                <strong>{detail.carerDisplayName ? `[${detail.carerDisplayName}]` : ""}</strong>이(가) 보낸 쪽지와 <strong>{studentName}</strong>의 답장 대화예요.
+                🤫 <strong>{studentName}</strong>을(를) 챙겨주는 마니또
+                {detail.carerDisplayName ? <> <strong>[{detail.carerDisplayName}]</strong></> : null}이(가) 보낸 쪽지와 <strong>{studentName}</strong>의 답장 대화예요.
               </p>
             )}
           </div>
@@ -170,22 +187,16 @@ export function TeacherStudentStatus({classId, roundId, loadStatus = fetchStatus
             <p className="muted">이 대화방에서 주고받은 쪽지가 아직 없어요.</p>
           ) : (
             <ol className="teacher-status-messages">
-              {activeMessages.map((message) => {
-                const isSentByThisStudent = message.senderName === studentName;
-                return (
-                  <li key={message.messageId} className={`teacher-msg-item ${isSentByThisStudent ? "sent-by-student" : "sent-by-partner"}`}>
-                    <div className="teacher-msg-meta">
-                      <span className={`teacher-msg-badge ${isSentByThisStudent ? "is-sender" : "is-partner"}`}>
-                        {isSentByThisStudent ? "내가 보냄 📤" : `${message.senderName} 📥`}
-                      </span>
-                      <span className="teacher-msg-direction">{message.senderName} → {message.receiverName}</span>
-                      <small>{message.date} · {messageStatusLabels[message.status] ?? message.status}</small>
-                    </div>
-                    <p className="teacher-msg-content">{message.text}</p>
-                  </li>
-                );
-              })}
+              {activeMessages.map(renderMessageItem)}
             </ol>
+          )}
+          {unknownMessages.length > 0 && (
+            <section className="teacher-unknown-messages" aria-label="대화방이 분류되지 않은 쪽지">
+              <h5>대화방이 분류되지 않은 쪽지 · {unknownMessages.length}건</h5>
+              <ol className="teacher-status-messages">
+                {unknownMessages.map(renderMessageItem)}
+              </ol>
+            </section>
           )}
         </>;
       })()}</>}

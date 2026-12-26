@@ -19,19 +19,26 @@ function rows(raw:unknown,max=60) {
   return values;
 }
 
+function asRecord(value: unknown): Row | null {
+  return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Row : null;
+}
+
 // The server secret is keyed by class ID. Firestore holds only the approved board and roster fingerprint.
 export function schooldocBinding(board:{token:string;className:string;endpoint:string}, members:string[][],
   raw:unknown, actor:{student:string}|{teacher:string}):Link {
-  const config = requireRecord(raw);
+  const config = asRecord(raw);
+  if (!config) missing();
   if (board.endpoint !== base+"public" || config.token !== board.token || typeof config.boardId !== "string"
       || !uuid.test(config.boardId) || members.length===0 || members.length>40) missing();
-  const mappings = requireRecord(config.students);
-  if (Object.keys(mappings).length!==members.length) missing();
+  const mappings = asRecord(config.students);
+  if (!mappings || Object.keys(mappings).length!==members.length) missing();
   const link:Link={token:board.token,className:board.className,boardId:config.boardId,roster:new Map()};
   const codes = new Set<string>();
   for (const [uid,name] of members) {
     if (!Object.hasOwn(mappings,uid)) missing();
-    const {code,id,externalName} = requireRecord(mappings[uid]);
+    const mapping = asRecord(mappings[uid]);
+    if (!mapping) missing();
+    const {code,id,externalName} = mapping;
     if (typeof id!=="string" || !uuid.test(id) || link.roster.has(id) ||
       typeof code!=="string" || !/^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{12}$/.test(code) || codes.has(code)) missing();
     const expected = externalName === undefined ? name : requireText(externalName,"표시 이름",60);

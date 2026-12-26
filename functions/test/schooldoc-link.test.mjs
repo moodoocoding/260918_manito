@@ -2,6 +2,8 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {randomUUID as id} from "node:crypto";
 import {schooldocBinding,studentSchooldoc,teacherSchooldoc} from "../lib/classes/schooldoc.js";
+import {approvedSchooldocLink} from "../lib/classes/taskConnection.js";
+import {inputFingerprint} from "../lib/shared/idempotency.js";
 
 function fixture() {
   const members=[["a","별"],["b","별"]];
@@ -86,4 +88,63 @@ test("teacher edits preserve published recipients, reject stale versions and do 
   assert.equal(calls.filter(x=>x==="saveMission").length,2);
   config.expiresAt=0;
   await assert.rejects(authorize());
+});
+
+test("schooldocBinding rejects missing or non-object secret config with failed-precondition", () => {
+  const {board, config} = fixture();
+  const members = [["a", "별"], ["b", "별"]];
+  for (const raw of [undefined, null, "not-an-object", 123, []]) {
+    assert.throws(() => schooldocBinding(board, members, raw, {student: "a"}), {code: "failed-precondition"});
+    assert.throws(() => schooldocBinding(board, members, raw, {teacher: "owner"}), {code: "failed-precondition"});
+  }
+  for (const students of [undefined, null, []]) {
+    assert.throws(() => schooldocBinding(board, members, {...config, students}, {student: "a"}), {code: "failed-precondition"});
+  }
+  assert.throws(
+    () => schooldocBinding(board, members, {...config, students: {...config.students, a: null}}, {student: "a"}),
+    {code: "failed-precondition"},
+  );
+});
+
+test("approvedSchooldocLink passes owner through so teachers are not blocked after Feb 28", async () => {
+  const members = [["a", "별"], ["b", "달"]];
+  const token = id();
+  const classId = "class_1234567890";
+  const endpoint = "https://jhystopaacyfvjxhnpyd.supabase.co/functions/v1/class-missions-public";
+  const linkDoc = {
+    enabled: true,
+    classId,
+    className: "3학년 1반",
+    endpoint,
+    token,
+    rosterFingerprint: inputFingerprint(members),
+  };
+  const docs = new Map([
+    ["system/pilotRequired", {enabled: true, policyVersion: "v1", transfers: ["schooldoc"]}],
+    ["teachers/owner", {verificationStatus: "verified", pilotApproved: true}],
+    [`classes/${classId}/taskConnections/schooldoc`, linkDoc],
+  ]);
+  const tx = {
+    get: async (ref) => ({
+      data: () => docs.get(ref.path),
+      get: (field) => docs.get(ref.path)?.[field],
+    }),
+  };
+  const group = {
+    id: classId,
+    data: () => ({
+      schoolYear: 2020,
+      teacherUids: ["owner", "other"],
+      pilot: {active: true, teacherUid: "owner", policyVersion: "v1", services: ["tasks", "schooldoc"]},
+    }),
+    ref: {
+      collection: (name) => ({
+        doc: (docId) => ({path: `classes/${classId}/${name}/${docId}`}),
+      }),
+    },
+  };
+  await assert.rejects(() => approvedSchooldocLink(tx, group, members), {code: "failed-precondition"});
+  await assert.rejects(() => approvedSchooldocLink(tx, group, members, "other"), {code: "failed-precondition"});
+  const verified = await approvedSchooldocLink(tx, group, members, "owner");
+  assert.deepEqual(verified, {kind: "schooldoc", className: "3학년 1반", endpoint, token});
 });

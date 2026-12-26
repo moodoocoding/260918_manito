@@ -58,7 +58,7 @@ export const teacherServiceCatalog: TeacherService[] = [
     },
   },
   {
-    id: "class-board", title: "우리 반 게시판 · 자리바꾸기", status: classBoardServerReady ? "학급별 관리" : teacherTasksLinked ? "Schooldoc 연동" : "교사 관리 연결 필요",
+    id: "class-board", title: "우리 반 게시판 · 자리바꾸기", status: classBoardServerReady ? "학급별 관리" : "교사 관리 연결 필요",
     operational: classBoardServerReady,
     description: classBoardServerReady ? "우리 반 공지를 게시하고 현재 명단으로 자리바꾸기를 준비해요."
       : "학생 활동 화면은 제공돼요. 게시판과 자리바꾸기의 교사 운영 설정은 아직 연결되지 않았어요.",

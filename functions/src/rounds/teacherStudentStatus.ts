@@ -68,7 +68,7 @@ export const getTeacherStudentDetail = onCall(async (request) => {
   const [members, missions, inbox, sent, assignments] = await Promise.all([
     classRef.collection("members").get(), dataRef.collection("missions").get(),
     dataRef.collection("inboxItems").get(), dataRef.collection("sentMessages").get(),
-    roundRef.collection("assignments").get(),
+    roundRef.collection("assignmentSecrets").get(),
   ]);
   const names = new Map(members.docs.map((doc) => [doc.id, String(doc.get("displayName") ?? "등록 해제 학생")]));
   const receiverByGiver = new Map(assignments.docs.map((doc) => [doc.id, String(doc.get("receiverUid") ?? "")]));
