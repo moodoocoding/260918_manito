@@ -146,4 +146,17 @@
   - `web/.env.example`: 누락된 `VITE_CLASS_BOARD_READY=false`를 추가했다.
 - **검증 결과**:
   - `git diff --check`, `npm run build`(Functions `tsc` + Web `tsc -b && vite build`), 함수 단위 테스트 **35/35**, 웹·카드·과제·내비 단위 테스트 **27/27**(총 62건) 통과.
-  - 미확인: 현재 로컬 macOS에 Java Runtime이 없어 Firebase Emulator 기반 Rules·통합·브라우저 검증은 미실시. Git 커밋·푸시 및 Firebase/Vercel 배포 미실시.
+  - 미확인: 현재 로컬 macOS에 Java Runtime이 없어 Firebase Emulator 기반 Rules·통합·브라우저 검증은 미실시.
+
+## 2026-12-27 · 개발 Firebase(`manito-938cc`) 백엔드 선택 배포
+
+기준 커밋 `3ca1aa8` · [Firebase 배포 가이드](firebase-deployment.md)
+
+- **배포 전 확인**: `manito-938cc`에 타 서비스 함수(`toonBoothApi`, `toonBoothRender`, `asia-east1`)가 공존하고, Secret Manager에 `SCHOOLDOC_STUDENTS`·`SCHOOLDOC_TEACHERS`가 없음을 확인했다.
+- **시크릿 준비**: Firebase CLI의 모듈 수준 `defineJsonSecret` 매니페스트 검사를 통과하기 위해 `SCHOOLDOC_STUDENTS`, `SCHOOLDOC_TEACHERS`를 빈 JSON 객체(`{}`) v1으로 등록하고 임시 파일을 즉시 삭제했다(외부 Schooldoc 연동은 계속 비활성).
+- **배포 완료**:
+  - Firestore 보안 규칙(`firestore.rules`) 및 인덱스(`firestore.indexes.json`) 배포·릴리스 완료.
+  - 마니또 Cloud Functions **75개**(`asia-northeast3`, Node.js 22, 신규 13개 생성 + 기존 62개 갱신) 선택 배포 완료(`studentTasks`, `teacherLinkedTasks` 제외, `toonBoothApi`·`toonBoothRender` 2개 보존 확인).
+- **배포 후 확인 및 남은 조치**:
+  - `firebase functions:list --project manito-938cc` 기준 `asia-northeast3` 75개 + `toonBooth*` 2개(총 77개) 정상 등록 확인.
+  - **필수 운영 확인**: `manito-938cc` Firestore에 `system/development` (`{ virtualOnly: true }`) 또는 `system/pilotRequired` 문서가 없으면 기존 개발 학급 접근이 차단되므로 Firebase Console에서 해당 문서와 실제 로그인·호출 동작을 확인해야 한다.
