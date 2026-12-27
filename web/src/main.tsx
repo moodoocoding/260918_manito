@@ -20,10 +20,10 @@ import { TeacherServices } from "./TeacherServices";
 import { TeacherTasks } from "./TeacherTasks";
 import { classBoardServerReady, teacherTasksDemo, teacherTasksLinked, teacherLanding, teacherLocation, teacherMailServerReady, teacherNavigationGroups, teacherPages, type TeacherPage } from "./teacherNavigation";
 import { APP_NAME } from "./appIdentity";
-import { WorldButton, WorldPageBoundary, WorldPageFrame, WorldPageHeader, WorldPaper } from "./WorldPage";
+import { WorldButton, WorldPageBoundary, WorldPageFrame, WorldPageHeader, WorldPaper, WorldPixelIcon } from "./WorldPage";
 import { StudentTeacherMailbox, StudentTeacherMailboxPending, emptyTeacherMailboxDraft, isTeacherMailboxDraftDirty, type TeacherMailboxDraft } from "./StudentTeacherMailbox";
 import { TeacherMailbox } from "./TeacherMailbox";
-import type { CreateTeacherMailInput, CreateTeacherMailResult, TeacherMailPage, TeacherMailSummary } from "./teacherMailTypes";
+import type { CreateTeacherMailInput, CreateTeacherMailResult, TeacherMailDetail, TeacherMailPage, TeacherMailSummary } from "./teacherMailTypes";
 import { StudentExpansionSpace } from "./StudentExpansionSpace";
 import { expansionSpaceIds, expansionSpaces, isExpansionSpaceId, type ExpansionSpaceId } from "./expansionSpaces";
 import { StudentRights, TeacherRights } from "./RightsRequests";
@@ -40,20 +40,78 @@ const isTeacherRoomPreview = import.meta.env.DEV
   && new URLSearchParams(window.location.search).get("teacherRoomPreview") === "1";
 const teacherPreviewUrl = (path: string) => `${path}${isTeacherRoomPreview ? "?teacherRoomPreview=1" : ""}`;
 const teacherRoomPreviewClasses: ClassItem[] = [
+  { classId: "preview-sunflower", classCode: "SUN402", name: "4학년 2반 해바라기반", schoolYear: 2026, gradeBand: "middle", memberCount: 6 },
+  { classId: "preview-bluesky", classCode: "SKY501", name: "5학년 1반 푸른하늘반", schoolYear: 2026, gradeBand: "upper", memberCount: 4 },
   { classId: "preview-long-class", classCode: "FAKE2026", name: "2026학년도 5학년 3반 · 늘봄과학탐험대 긴 이름 실험 학급", schoolYear: 2026, gradeBand: "upper", memberCount: 12 },
-  { classId: "preview-empty-class", classCode: "EMPTY26", name: "빈 명단 확인용 학급", schoolYear: 2026, gradeBand: "middle", memberCount: 0 },
-  { classId: "preview-class-three", classCode: "ROOM003", name: "3학년 3반 미리보기", schoolYear: 2026, gradeBand: "middle", memberCount: 3 },
 ];
-const teacherRoomPreviewMembers: Member[] = Array.from({ length: 12 }, (_, index) => ({
-  studentUid: `preview-student-${String(index + 1).padStart(2, "0")}`,
-  displayName: `연습 학생 ${String(index + 1).padStart(2, "0")}`,
-  accessStatus: index === 10 ? "blocked" : "active",
-  printableCardAvailable: true,
-}));
+const teacherRoomPreviewMembersByClass: Record<string, Member[]> = {
+  "preview-sunflower": [
+    { studentUid: "sun-01", displayName: "김하늘", accessStatus: "active", printableCardAvailable: true },
+    { studentUid: "sun-02", displayName: "이서준", accessStatus: "active", printableCardAvailable: true },
+    { studentUid: "sun-03", displayName: "박지우", accessStatus: "active", printableCardAvailable: true },
+    { studentUid: "sun-04", displayName: "최도윤", accessStatus: "active", printableCardAvailable: true },
+    { studentUid: "sun-05", displayName: "정서연", accessStatus: "active", printableCardAvailable: false },
+    { studentUid: "sun-06", displayName: "강민재", accessStatus: "blocked", printableCardAvailable: true },
+  ],
+  "preview-bluesky": [
+    { studentUid: "sky-01", displayName: "윤채원", accessStatus: "active", printableCardAvailable: true },
+    { studentUid: "sky-02", displayName: "장시우", accessStatus: "active", printableCardAvailable: true },
+    { studentUid: "sky-03", displayName: "한소율", accessStatus: "active", printableCardAvailable: true },
+    { studentUid: "sky-04", displayName: "오준서", accessStatus: "active", printableCardAvailable: true },
+  ],
+  "preview-long-class": Array.from({ length: 12 }, (_, index) => ({
+    studentUid: `preview-student-${String(index + 1).padStart(2, "0")}`,
+    displayName: `연습 학생 ${String(index + 1).padStart(2, "0")}`,
+    accessStatus: index === 10 ? "blocked" : "active",
+    printableCardAvailable: true,
+  })),
+};
+const previewTeacherMailItems: Record<string, TeacherMailSummary[]> = {
+  "report:received": [
+    { mailId: "preview-report-1", kind: "report", status: "received", studentName: "김하늘", createdAt: "2026-10-29T01:20:00.000Z" },
+  ],
+  "letter:received": [
+    { mailId: "preview-letter-1", kind: "letter", status: "received", studentName: "박지우", createdAt: "2026-10-29T02:10:00.000Z" },
+  ],
+};
 const previewTeacherMailApi = {
-  list: async () => ({ items: [], nextCursor: null }) as TeacherMailPage<TeacherMailSummary>,
-  detail: async () => { throw new Error("미리보기에서는 편지 원문을 불러오지 않아요."); },
-  resolve: async () => { throw new Error("미리보기에서는 상태를 저장하지 않아요."); },
+  list: async (input: { kind: "report" | "letter"; status: "received" | "resolved" }) => ({
+    items: previewTeacherMailItems[`${input.kind}:${input.status}`] ?? [],
+    nextCursor: null,
+  }) as TeacherMailPage<TeacherMailSummary>,
+  detail: async (input: { mailId: string }): Promise<TeacherMailDetail> => input.mailId.includes("letter")
+    ? {
+      mailId: input.mailId,
+      kind: "letter",
+      status: "received",
+      studentName: "박지우",
+      createdAt: "2026-10-29T02:10:00.000Z",
+      resolvedAt: null,
+      letter: {
+        subject: "모둠 활동이 재미있었어요",
+        body: "선생님, 오늘 모둠 활동이 정말 재미있었어요! 다음에도 같이 하고 싶어요.",
+      },
+    }
+    : {
+      mailId: input.mailId,
+      kind: "report",
+      status: "received",
+      studentName: "김하늘",
+      createdAt: "2026-10-29T01:20:00.000Z",
+      resolvedAt: null,
+      report: {
+        relatedStudents: ["이서준"],
+        occurredAt: "오늘 2교시 쉬는 시간",
+        location: "교실 뒤편 사물함 앞",
+        incident: "자리 정리 때문에 의견이 달라져서 속상했어요.",
+        reason: "서로 급하게 말하다가 오해가 생겼어요.",
+        witnesses: [],
+        feelings: "속상하고 걱정이 돼요.",
+        desiredAction: "선생님과 함께 이야기하며 풀고 싶어요.",
+        neededHelp: "쉬는 시간에 잠깐 상담해 주세요.",
+      },
+    },
+  resolve: async (input: { mailId: string }) => ({ mailId: input.mailId, status: "resolved" as const }),
 };
 
 type StudentPage = "today" | "today-tasks" | "manitto" | "missions" | "mail" | "friend-mail" | "community" | "help" | "history" | ExpansionSpaceId;
@@ -84,6 +142,7 @@ type StudentHome = { services?: string[]; displayName: string; className: string
 } };
 type HistoryRound = {roundId: string; title: string; status: string; startsAt?: string};
 const koreaDateLabel = (iso?: string) => iso ? new Intl.DateTimeFormat("ko-KR", {timeZone:"Asia/Seoul",year:"numeric",month:"numeric",day:"numeric"}).format(new Date(iso)) : "";
+const formatCountdown = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
 function errorText(error: unknown): string {
   if (error && typeof error === "object" && "code" in error) {
@@ -128,6 +187,9 @@ function App() {
   const [cardCodesLoading, setCardCodesLoading] = useState(false);
   const [cardCodesError, setCardCodesError] = useState(false);
   const [cardCodesHidden, setCardCodesHidden] = useState(false);
+  const [cardCodesExpiresAt, setCardCodesExpiresAt] = useState<number | null>(null);
+  const [cardCodeSecondsLeft, setCardCodeSecondsLeft] = useState<number | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [printSheet, setPrintSheet] = useState<PrintSheet | null>(null);
   const [selectedCardUids, setSelectedCardUids] = useState<string[]>([]);
   const [pendingPrint, setPendingPrint] = useState<{studentUids: string[]; missingStudentUids: string[]} | null>(null);
@@ -157,9 +219,12 @@ function App() {
   const [confirmMember, setConfirmMember] = useState<{member: Member; action: "rotate" | "block" | "remove"} | null>(null);
   const [confirmBatchReissue, setConfirmBatchReissue] = useState<{ studentUids: string[]; label: string } | null>(null);
   const [classToDelete, setClassToDelete] = useState<ClassItem | null>(null);
+  const [confirmDeleteSelectedClass, setConfirmDeleteSelectedClass] = useState(false);
+  const [pendingTeacherNav, setPendingTeacherNav] = useState<{ detail: string; proceed: () => void } | null>(null);
   const [isEditingClassCode, setIsEditingClassCode] = useState(false);
   const [editingClassCodeInput, setEditingClassCodeInput] = useState("");
   const [showCardImporter, setShowCardImporter] = useState(false);
+  const [rosterRegisterMode, setRosterRegisterMode] = useState<"importer" | "direct">("importer");
   const [editingMemberUid, setEditingMemberUid] = useState<string | null>(null);
   const [editingMemberName, setEditingMemberName] = useState("");
   const [editClassName, setEditClassName] = useState("");
@@ -181,6 +246,7 @@ function App() {
   const pendingRegistration = useRef<{ key: string; requestId: string } | null>(null);
   const printTimeout = useRef<number | null>(null);
   const cardCodeTimeout = useRef<number | null>(null);
+  const copyTimer = useRef<number | null>(null);
   const cardReadVersion = useRef(0);
   const channel = useRef<BroadcastChannel | null>(null);
   const mobileTeacherMenu = useRef<HTMLDetailsElement | null>(null);
@@ -229,6 +295,34 @@ function App() {
     if (!isTeacherRoomPreview && route === "teacher" && role === "none") prepareTeacherAuth();
   }, [route, role]);
 
+  const copyCode = useCallback(async (text: string, key: string) => {
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand("copy");
+      } finally {
+        document.body.removeChild(textarea);
+      }
+    }
+    setCopiedKey(key);
+    if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+    copyTimer.current = window.setTimeout(() => {
+      setCopiedKey((current) => (current === key ? null : current));
+    }, 2000);
+  }, []);
+
+  useEffect(() => () => {
+    if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+  }, []);
+
   const clearPrivate = useCallback(() => {
     generation.current += 1;
     classSelectVersion.current += 1;
@@ -237,6 +331,7 @@ function App() {
     setTeacher(null); setClasses([]); setSelected(null); setMembers([]); setMembersLoading(false);
     setPrintSheet(null); setSelectedCardUids([]); setPendingPrint(null); setHome(null);
     cardReadVersion.current++; setCardCodes({}); setCardCodesHidden(false);
+    setCardCodesExpiresAt(null); setCardCodeSecondsLeft(null); setCopiedKey(null);
     if (cardCodeTimeout.current !== null) window.clearTimeout(cardCodeTimeout.current);
     setHistoryRounds([]); setHistoryLoading(false); setHistoryError(""); setOpenHistoryRoundId(null);
     studentRoundId.current = null; setStudentMissionUi({filter:"all",category:"전체",limit:8});
@@ -248,6 +343,8 @@ function App() {
     studentWorldPosition.current = 8;
     setCardCodeInput(""); setClassCodeInput(""); setShowCardInput(false); setRememberStudent(false);
     setTeacherPage("classes"); setStudentPage("today"); setConfirmMember(null);
+    setConfirmDeleteSelectedClass(false); setPendingTeacherNav(null);
+    setShowCardImporter(false); setIsEditingClassCode(false);
     setEditingMemberUid(null); setEditingMemberName("");
     roundDirty.current = false;
   }, []);
@@ -319,14 +416,9 @@ function App() {
 
   useEffect(() => {
     if (isTeacherRoomPreview) {
-      const previewMembersByClass: Record<string, Member[]> = {
-        "preview-long-class": teacherRoomPreviewMembers,
-        "preview-empty-class": [],
-        "preview-class-three": teacherRoomPreviewMembers.slice(0, 3),
-      };
       (window as unknown as { __MANITTO_PREVIEW__?: unknown }).__MANITTO_PREVIEW__ = {
         teacherRoomPreview: true,
-        membersByClass: previewMembersByClass,
+        membersByClass: teacherRoomPreviewMembersByClass,
       };
       classesRef.current = teacherRoomPreviewClasses;
       setClasses(teacherRoomPreviewClasses);
@@ -337,7 +429,7 @@ function App() {
       const previewClass = teacherRoomPreviewClasses.find((item) => item.classId === previewLocation.classId);
       if (previewClass) {
         setSelected({ ...previewClass, classCode: previewClass.classCode ?? "" });
-        setMembers(previewMembersByClass[previewClass.classId]);
+        setMembers(teacherRoomPreviewMembersByClass[previewClass.classId] ?? []);
         setTeacherPage(previewLocation.page);
       } else setTeacherPage("classes");
       setLoading(false);
@@ -370,23 +462,33 @@ function App() {
         }
         teacherMailboxDraft.current = emptyTeacherMailboxDraft();
       }
-      if (roundDirty.current && !window.confirm("저장하지 않은 내용이 있어요. 입력을 버리고 이동할까요?")) {
+      const applyPopPath = () => {
+        roundDirty.current = false;
+        if (path.startsWith("/teacher")) lastTeacherPath.current = path;
+        setRoute(path.startsWith("/teacher") ? "teacher" : "student");
+        if (path.startsWith("/teacher")) {
+          const location = teacherLocation(path);
+          if (location.classId) void selectClass(location.classId, location.page, false);
+          else { setSelected(null); setTeacherPage("classes"); }
+        } else {
+          focusStudentTitleAfterNavigation.current = true;
+          const studentPath = studentLocation(path);
+          setStudentPage(studentPath);
+          if (studentPath === "manitto") studentWorldPosition.current = expansionSpaces["space-1"].x;
+        }
+      };
+      if (roundDirty.current) {
         history.pushState(null, "", lastTeacherPath.current);
+        setPendingTeacherNav({
+          detail: "저장하지 않은 내용이 있어요. 입력을 버리고 이전 화면으로 이동할까요?",
+          proceed: () => {
+            history.pushState(null, "", teacherPreviewUrl(path));
+            applyPopPath();
+          },
+        });
         return;
       }
-      roundDirty.current = false;
-      if (path.startsWith("/teacher")) lastTeacherPath.current = path;
-      setRoute(path.startsWith("/teacher") ? "teacher" : "student");
-      if (path.startsWith("/teacher")) {
-        const location = teacherLocation(path);
-        if (location.classId) void selectClass(location.classId, location.page, false);
-        else { setSelected(null); setTeacherPage("classes"); }
-      } else {
-        focusStudentTitleAfterNavigation.current = true;
-        const studentPath = studentLocation(path);
-        setStudentPage(studentPath);
-        if (studentPath === "manitto") studentWorldPosition.current = expansionSpaces["space-1"].x;
-      }
+      applyPopPath();
     };
     window.addEventListener("popstate", onPop);
     const unsubscribe = isTeacherRoomPreview ? () => undefined : onAuthStateChanged(auth, async (user) => {
@@ -485,11 +587,9 @@ function App() {
     setError(""); setNotice(""); setShowCardInput(false);
   }
 
-  function openTeacherPage(page: TeacherPage, section?: TeacherStatusSection) {
-    if (page === "classes") { openClasses(); return; }
+  function applyTeacherPage(page: TeacherPage, section?: TeacherStatusSection) {
     if (!selected) return;
-    if (page !== teacherPage && roundDirty.current && !window.confirm("저장하지 않은 내용이 있어요. 입력을 버리고 이동할까요?")) return;
-    if (page !== teacherPage) roundDirty.current = false;
+    roundDirty.current = false;
     setTeacherPage(page); setError(""); setNotice("");
     setTeacherStatusTarget(page === "status" ? section ?? null : null);
     setPrintSheet(null); setPendingPrint(null);
@@ -500,14 +600,37 @@ function App() {
     window.requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-teacher-page-title]")?.focus());
   }
 
-  function openClasses() {
-    if (roundDirty.current && !window.confirm("저장하지 않은 내용이 있어요. 입력을 버리고 학급 목록으로 이동할까요?")) return;
+  function openTeacherPage(page: TeacherPage, section?: TeacherStatusSection) {
+    if (page === "classes") { openClasses(); return; }
+    if (!selected) return;
+    if (page !== teacherPage && roundDirty.current) {
+      setPendingTeacherNav({
+        detail: "저장하지 않은 내용이 있어요. 입력을 버리고 다른 메뉴로 이동할까요?",
+        proceed: () => applyTeacherPage(page, section),
+      });
+      return;
+    }
+    applyTeacherPage(page, section);
+  }
+
+  function applyOpenClasses() {
     roundDirty.current = false;
     setReportClassId(""); setTeacherPage("classes"); setShowCreateClass(false); setTeacherStatusTarget(null); setPrintSheet(null); setPendingPrint(null); setSelectedCardUids([]);
     history.pushState(null, "", teacherPreviewUrl("/teacher"));
     lastTeacherPath.current = "/teacher";
     window.scrollTo(0, 0);
     window.requestAnimationFrame(() => teacherClassTitle.current?.focus());
+  }
+
+  function openClasses() {
+    if (roundDirty.current) {
+      setPendingTeacherNav({
+        detail: "저장하지 않은 내용이 있어요. 입력을 버리고 학급 목록으로 이동할까요?",
+        proceed: applyOpenClasses,
+      });
+      return;
+    }
+    applyOpenClasses();
   }
 
   function openStudentPage(page: StudentPage) {
@@ -539,7 +662,16 @@ function App() {
   }
 
   async function selectClass(classId: string, page: TeacherPage = "services", recordHistory = true) {
-    if (roundDirty.current && !window.confirm("저장하지 않은 내용이 있어요. 입력을 버리고 학급을 바꿀까요?")) return;
+    if (roundDirty.current) {
+      setPendingTeacherNav({
+        detail: "저장하지 않은 내용이 있어요. 입력을 버리고 다른 학급으로 이동할까요?",
+        proceed: () => {
+          roundDirty.current = false;
+          void selectClass(classId, page, recordHistory);
+        },
+      });
+      return;
+    }
     roundDirty.current = false;
     const current = generation.current;
     setReportClassId("");
@@ -597,6 +729,7 @@ function App() {
           lastTeacherPath.current = window.location.pathname;
           window.scrollTo(0, 0);
         }
+        window.requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-teacher-page-title]")?.focus());
       } finally {
         if (current === generation.current && selectVersion === classSelectVersion.current) {
           setMembersLoading(false);
@@ -778,9 +911,9 @@ function App() {
   }
 
   async function deleteClass() {
+    setConfirmDeleteSelectedClass(false);
     if (isTeacherRoomPreview) { setNotice("개발 미리보기에서는 학급 데이터를 삭제하지 않아요."); return; }
     if (!selected || deleteName !== selected.name) return;
-    if (!window.confirm(`${selected.name} 학급의 시즌·쪽지·카드·학생 계정을 영구 삭제할까요? 되돌릴 수 없어요.`)) return;
     await task(async () => {
       await call<object, object>("deleteClassData", {classId: selected.classId, requestId: crypto.randomUUID()});
       setSelected(null); setMembers([]); setPrintSheet(null); setSelectedCardUids([]); setPendingPrint(null); setDeleteName("");
@@ -844,7 +977,7 @@ function App() {
     });
   }
 
-  async function print(cardsToPrint: Card[]) {
+  async function print(cardsToPrint: Card[], autoTriggerPrint = true) {
     if (!cardsToPrint.length) return;
     const printGeneration = generation.current;
     const entryUrl = new URL("/student", window.location.origin).href;
@@ -861,15 +994,29 @@ function App() {
     if (printGeneration !== generation.current) return;
     document.body.classList.add("is-printing-cards");
     flushSync(() => setPrintSheet({cards:cardsToPrint, qrDataUrl, entryUrl}));
-    window.setTimeout(() => {
-      window.print();
-    }, 150);
+    if (autoTriggerPrint) {
+      window.setTimeout(() => {
+        window.print();
+      }, 150);
+    }
   }
 
-  function closePrintSheet() {
+  const closePrintSheet = useCallback(() => {
     document.body.classList.remove("is-printing-cards");
     setPrintSheet(null);
-  }
+  }, []);
+
+  useEffect(() => {
+    if (!printSheet) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closePrintSheet();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [printSheet, closePrintSheet]);
 
   async function batchReissue(studentUids: string[]) {
     if (isTeacherRoomPreview) { setNotice("개발 미리보기에서는 카드를 재발급하지 않아요."); return; }
@@ -899,8 +1046,27 @@ function App() {
   }
 
   async function preparePrint(studentUids: string[]) {
-    if (isTeacherRoomPreview) { setNotice("개발 미리보기에서는 개인 코드를 조회하거나 출력하지 않아요."); return; }
     if (!selected || !studentUids.length) return;
+    if (isTeacherRoomPreview) {
+      const demoAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+      const previewCards: Card[] = studentUids
+        .map((uid, index) => {
+          const found = members.find((m) => m.studentUid === uid);
+          if (!found) return null;
+          const fallbackCode = `${(index + 3) % 9 + 1}${demoAlphabet[index % demoAlphabet.length]}${(index * 3 + 2) % 9 + 1}${demoAlphabet[(index + 7) % demoAlphabet.length]}`;
+          return {
+            studentUid: found.studentUid,
+            displayName: found.displayName,
+            cardCode: cardCodes[found.studentUid] || fallbackCode,
+          };
+        })
+        .filter((item): item is Card => item !== null);
+      if (!previewCards.length) return;
+      await task(async () => {
+        await print(previewCards, false);
+      });
+      return;
+    }
     await task(async () => {
       const result = await call<object, {cards: Card[]; missingStudentUids: string[]}>("getPrintableCards",
         {classId: selected.classId, studentUids});
@@ -938,11 +1104,30 @@ function App() {
       .map((member) => member.studentUid);
     const version = ++cardReadVersion.current;
     setCardCodes({}); setCardCodesHidden(false); setCardCodesError(false);
+    setCardCodesExpiresAt(null); setCardCodeSecondsLeft(null);
     if (cardCodeTimeout.current !== null) window.clearTimeout(cardCodeTimeout.current);
     if (!studentUids.length) return;
+    const startAutoHideTimer = () => {
+      const expiresAt = Date.now() + 5 * 60_000;
+      setCardCodesExpiresAt(expiresAt);
+      setCardCodeSecondsLeft(300);
+      cardCodeTimeout.current = window.setTimeout(() => {
+        cardReadVersion.current++;
+        setCardCodes({});
+        setCardCodesHidden(true);
+        setCardCodesExpiresAt(null);
+        setCardCodeSecondsLeft(null);
+      }, 5 * 60_000);
+    };
     if (isTeacherRoomPreview) {
-      setCardCodesHidden(true);
+      const demoAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+      setCardCodes(Object.fromEntries(studentUids.map((uid, index) => [
+        uid,
+        `${(index + 3) % 9 + 1}${demoAlphabet[index % demoAlphabet.length]}${(index * 3 + 2) % 9 + 1}${demoAlphabet[(index + 7) % demoAlphabet.length]}`,
+      ])));
+      setCardCodesHidden(false);
       setCardCodesLoading(false);
+      startAutoHideTimer();
       return;
     }
     setCardCodesLoading(true);
@@ -951,20 +1136,40 @@ function App() {
         {classId: selected.classId, studentUids});
       if (version !== cardReadVersion.current || document.visibilityState !== "visible") return;
       setCardCodes(Object.fromEntries(result.cards.map((card) => [card.studentUid, card.cardCode])));
-      cardCodeTimeout.current = window.setTimeout(() => {
-        cardReadVersion.current++; setCardCodes({}); setCardCodesHidden(true);
-      }, 5 * 60_000);
+      startAutoHideTimer();
     } catch {
       if (version === cardReadVersion.current) setCardCodesError(true);
     } finally {
       if (version === cardReadVersion.current) setCardCodesLoading(false);
     }
   }, [selected?.classId, teacherPage, role, members]);
+
+  useEffect(() => {
+    if (cardCodesExpiresAt === null || cardCodesHidden) {
+      setCardCodeSecondsLeft(null);
+      return;
+    }
+    const updateRemaining = () => {
+      const remaining = Math.max(0, Math.ceil((cardCodesExpiresAt - Date.now()) / 1000));
+      setCardCodeSecondsLeft(remaining);
+    };
+    updateRemaining();
+    const timer = window.setInterval(updateRemaining, 1000);
+    return () => window.clearInterval(timer);
+  }, [cardCodesExpiresAt, cardCodesHidden]);
+
   useEffect(() => {
     if (teacherPage === "students" && selected && role === "teacher") void loadCardCodes();
-    else {cardReadVersion.current++; setCardCodes({}); setCardCodesLoading(false);}
+    else {
+      cardReadVersion.current++;
+      setCardCodes({});
+      setCardCodesLoading(false);
+      setCardCodesExpiresAt(null);
+      setCardCodeSecondsLeft(null);
+    }
     const hide = () => {if (document.visibilityState !== "visible") {
       cardReadVersion.current++; setCardCodes({}); setCardCodesHidden(true); setCardCodesLoading(false);
+      setCardCodesExpiresAt(null); setCardCodeSecondsLeft(null);
       if (cardCodeTimeout.current !== null) window.clearTimeout(cardCodeTimeout.current);
     }};
     document.addEventListener("visibilitychange", hide);
@@ -996,8 +1201,8 @@ function App() {
     </div>}
 
     <main className="content no-print">
-      {error && !(route === "student" && role === "none") && <div className="message error" role="alert">{error}</div>}
-      {notice && <div className="message success" role="status">{notice}</div>}
+      {error && !(route === "student" && role === "none") && !(role === "teacher" && teacher?.status === "verified") && <div className="message error" role="alert">{error}</div>}
+      {notice && !(role === "teacher" && teacher?.status === "verified") && <div className="message success" role="status">{notice}</div>}
       {loading ? <section className="panel centered"><p role="status">입장 정보를 확인하고 있어요…</p></section> :
         role === "student" && unavailable ? <WorldPageFrame ariaLabel={unavailable}>
           <WorldPageHeader title={unavailable} onBack={() => openStudentPage("today")} onExit={() => void exit()} />
@@ -1075,11 +1280,22 @@ function App() {
           <p>학급 정보는 확인이 끝난 계정에서만 볼 수 있어요.</p>
           <button onClick={() => void task(async () => { await auth.currentUser?.getIdToken(true); await loadTeacher(); })}>상태 다시 확인</button>
         </section> : role === "teacher" ? <WorldPageFrame className="teacher-world-page" ariaLabel="선생님 방">
-          <WorldPageHeader title="선생님 방" icon="clipboard" onBack={openClasses} backLabel="학급 공통 관리" onExit={() => { void exit(); }} />
+          <WorldPageHeader
+            title="선생님 방"
+            icon="clipboard"
+            onBack={teacherPage !== "classes" && selected ? openClasses : undefined}
+            hideBack={teacherPage === "classes" || !selected}
+            backLabel="학급 목록"
+            exitLabel="로그아웃"
+            userBadge={teacher?.displayName ? (teacher.displayName.endsWith("선생님") ? teacher.displayName : `${teacher.displayName} 선생님`) : undefined}
+            onExit={() => { void exit(); }}
+          />
           <WorldPaper className="teacher-world-paper">
             {isTeacherRoomPreview && <p className="teacher-preview-banner" role="status">개발 전용 미리보기 · 가상 학급으로 화면만 확인해요. 실제 학급을 불러오거나 내용을 저장하지 않아요.</p>}
+            {error && <div className="world-toast world-toast--error" role="alert"><span>{error}</span><button type="button" className="icon-btn" aria-label="오류 안내 닫기" onClick={() => setError("")}>✕</button></div>}
+            {notice && <div className="world-toast world-toast--notice" role="status"><span>{notice}</span><button type="button" className="icon-btn" aria-label="알림 닫기" onClick={() => setNotice("")}>✕</button></div>}
             <section className="teacher-layout">
-          {teacherPage === "classes" || !selected ? <section className="panel teacher-class-picker"><div className="page-header"><div><h2 ref={teacherClassTitle} tabIndex={-1}>학급 공통 관리</h2><p>학급을 한 번 개설하면 같은 명부와 입장 카드로 마니또와 여러 학급 서비스를 이용해요.</p></div><WorldButton ref={teacherCreateToggle} variant="secondary" aria-expanded={showCreateClass} aria-controls="teacher-create-class" onClick={() => setShowCreateClass((value) => !value)}>{showCreateClass ? "학급 목록으로" : "새 학급 개설"}</WorldButton></div>
+          {teacherPage === "classes" || !selected ? <section className="panel teacher-class-picker"><div className="page-header"><div><h2 ref={teacherClassTitle} data-teacher-page-title tabIndex={-1}>학급 공통 관리</h2><p>학급을 한 번 개설하면 같은 명부와 입장 카드로 마니또와 여러 학급 서비스를 이용해요.</p></div><WorldButton ref={teacherCreateToggle} variant="secondary" aria-expanded={showCreateClass} aria-controls="teacher-create-class" onClick={() => setShowCreateClass((value) => !value)}>{showCreateClass ? "학급 목록으로" : "새 학급 개설"}</WorldButton></div>
             {!showCreateClass && pendingClasses.length > 0 && <section className="stack world-form-content">
               <h2>승인을 기다리는 학급</h2>
               <ul>{pendingClasses.map(item=><li key={item.classId}>{item.schoolYear}학년도 {item.name}</li>)}</ul>
@@ -1100,18 +1316,23 @@ function App() {
             {!showCreateClass && <><h3>내 학급</h3>
             {classes.length > 0 && <label className="teacher-class-search">학급 찾기<input type="search" value={classSearch} onChange={(event) => setClassSearch(event.target.value)} placeholder="학급 이름 또는 학년도" /></label>}
             {classes.length === 0 ? <p className="muted">현재 이용 중인 학급이 없어요.</p> : <ul className="class-list">{classes.filter((item) => `${item.name} ${item.schoolYear} ${item.classCode ?? ""}`.toLocaleLowerCase().includes(classSearch.trim().toLocaleLowerCase())).map((item) => <li key={item.classId} className="class-card-item">
-              <div className="class-card-info" role="button" tabIndex={0} onClick={() => void selectClass(item.classId)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") void selectClass(item.classId); }}>
-                <strong className="class-card-name">{item.name}</strong>
-                <div className="class-card-meta">
-                  <span>{item.schoolYear}학년도</span>
-                  <span className="dot-sep">·</span>
-                  <span>{item.memberCount}명</span>
-                  <span className="class-code-badge">코드 {item.classCode}</span>
+              <div className="class-card-info">
+                <WorldPixelIcon name="bulletin" size="small" className="class-card-icon" />
+                <div className="class-card-copy">
+                  <strong className="class-card-name">{item.name}</strong>
+                  <div className="class-card-meta">
+                    <span>{item.schoolYear}학년도</span>
+                    <span className="dot-sep" aria-hidden="true">·</span>
+                    <span>{item.gradeBand === "lower" ? "1~2학년" : item.gradeBand === "middle" ? "3~4학년" : "5~6학년"}</span>
+                    <span className="dot-sep" aria-hidden="true">·</span>
+                    <span>학생 {item.memberCount}명</span>
+                    {item.classCode && <span className="world-badge world-badge--active class-code-badge">코드 {item.classCode}</span>}
+                  </div>
                 </div>
               </div>
               <div className="class-card-actions">
-                <WorldButton disabled={busy} onClick={() => void selectClass(item.classId)}>학급 선택 →</WorldButton>
-                <WorldButton variant="danger" disabled={busy || isTeacherRoomPreview} onClick={(e) => { e.stopPropagation(); setClassToDelete(item); }}>삭제</WorldButton>
+                <WorldButton variant="primary" className="class-card-enter" disabled={busy} onClick={() => void selectClass(item.classId)}>학급 들어가기 →</WorldButton>
+                <WorldButton variant="danger-outline" className="class-card-delete" disabled={busy} onClick={() => setClassToDelete(item)}>삭제</WorldButton>
               </div>
             </li>)}</ul>}
             {classes.length > 0 && !classes.some((item) => `${item.name} ${item.schoolYear} ${item.classCode ?? ""}`.toLocaleLowerCase().includes(classSearch.trim().toLocaleLowerCase())) && <p className="muted" role="status">검색한 학급이 없어요. 이름이나 학년도를 바꿔 보세요.</p>}
@@ -1121,125 +1342,528 @@ function App() {
               <label>학년도<input type="number" value={newYear} onChange={(event) => setNewYear(Number(event.target.value))} required /></label>
               <label>학년군<select value={newGrade} onChange={(event) => setNewGrade(event.target.value)}><option value="lower">1~2학년</option><option value="middle">3~4학년</option><option value="upper">5~6학년</option></select></label>
               <div className="actions"><WorldButton type="submit" disabled={busy}>{busy ? "개설 중…" : "공통 학급 개설"}</WorldButton><WorldButton variant="secondary" disabled={busy} onClick={() => {setShowCreateClass(false); window.requestAnimationFrame(() => teacherCreateToggle.current?.focus());}}>취소</WorldButton></div></form>}</section> : <div className="teacher-shell">
-            <nav className="teacher-sidebar" aria-label="선생님 방 메뉴">{teacherNavigationGroups.map((group) => <React.Fragment key={group.label}><span className="sidebar-label">{group.label}</span>{group.pages.map((page) => <button key={page.id} aria-current={teacherPage === page.id ? "page" : undefined} onClick={() => openTeacherPage(page.id)}>{page.label}</button>)}</React.Fragment>)}</nav>
+            <nav className="teacher-sidebar" aria-label="선생님 방 메뉴">{teacherNavigationGroups.map((group) => <React.Fragment key={group.label}><span className="sidebar-label">{group.label}</span>{group.pages.map((page) => <button key={page.id} type="button" className={page.ready === false ? "is-unready" : undefined} aria-current={teacherPage === page.id ? "page" : undefined} onClick={() => openTeacherPage(page.id)}><span className="sidebar-item-main">{page.icon && <WorldPixelIcon name={page.icon} size="xs" />}<span className="sidebar-item-label">{page.label}</span></span>{page.ready === false && <span className="sidebar-item-badge">준비 중</span>}</button>)}</React.Fragment>)}</nav>
             <div className="teacher-main">
-              <div className="teacher-context"><div><span className="context-badge">현재 선택 학급</span><h2>{selected.name}</h2><p>{selected.schoolYear}학년도 · {selected.gradeBand === "lower" ? "1~2학년" : selected.gradeBand === "middle" ? "3~4학년" : "5~6학년"} · 학생 {membersLoading && members.length === 0 ? selected.memberCount : members.length}명</p></div><button className="small outline" onClick={openClasses}>학급 바꾸기</button></div>
-              <details ref={mobileTeacherMenu} className="mobile-teacher-menu"><summary>학급 메뉴 · {teacherPages.find((page) => page.id === teacherPage)?.label}</summary><nav aria-label="학급 메뉴">{teacherNavigationGroups.map((group) => <React.Fragment key={group.label}><span className="sidebar-label">{group.label}</span>{group.pages.map((page) => <button key={page.id} aria-current={teacherPage === page.id ? "page" : undefined} onClick={() => openTeacherPage(page.id)}>{page.label}</button>)}</React.Fragment>)}</nav></details>
+              <div className="teacher-context">
+                <div className="teacher-context-crest">
+                  <WorldPixelIcon name="bulletin" size="xs" />
+                  <div>
+                    <div className="teacher-context-title-row">
+                      <h2>{selected.name}</h2>
+                    </div>
+                    <p>{selected.schoolYear}학년도 · {selected.gradeBand === "lower" ? "1~2학년" : selected.gradeBand === "middle" ? "3~4학년" : "5~6학년"} · 학생 {membersLoading && members.length === 0 ? selected.memberCount : members.length}명</p>
+                  </div>
+                </div>
+                <div className="teacher-context-badges">
+                  {selected.classCode ? (
+                    <button
+                      type="button"
+                      className="small outline class-context-copy-btn"
+                      onClick={() => void copyCode(selected.classCode, `ctx:${selected.classId}`)}
+                      title="학급 코드 복사"
+                    >
+                      <span>코드 <code>{selected.classCode}</code></span>
+                      <span className="class-context-copy-state">
+                        {copiedKey === `ctx:${selected.classId}` ? "복사됨 ✓" : "복사"}
+                      </span>
+                    </button>
+                  ) : (
+                    <span className="world-badge world-badge--muted">코드 확인 중</span>
+                  )}
+                </div>
+              </div>
+              <details ref={mobileTeacherMenu} className="mobile-teacher-menu"><summary><span>학급 메뉴 · {teacherPages.find((page) => page.id === teacherPage)?.label}</span><span className="world-badge world-badge--muted">이동</span></summary><nav aria-label="학급 메뉴">{teacherNavigationGroups.map((group) => <React.Fragment key={group.label}><span className="sidebar-label">{group.label}</span>{group.pages.map((page) => <button key={page.id} type="button" className={page.ready === false ? "is-unready" : undefined} aria-current={teacherPage === page.id ? "page" : undefined} onClick={() => openTeacherPage(page.id)}><span className="sidebar-item-main">{page.icon && <WorldPixelIcon name={page.icon} size="xs" />}<span className="sidebar-item-label">{page.label}</span></span>{page.ready === false && <span className="sidebar-item-badge">준비 중</span>}</button>)}</React.Fragment>)}</nav></details>
+              <div key={`${selected.classId}:${teacherPage}`} className="teacher-stage-panel">
               {teacherPage === "services" && <TeacherServiceHub onOpen={openTeacherPage} />}
-              {teacherPage === "today-tasks" && ((teacherTasksDemo || teacherTasksLinked) && !isTeacherRoomPreview
-                ? <TeacherTasks key={selected.classId} classId={selected.classId} onDirtyChange={value => { roundDirty.current = value; }} />
+              {teacherPage === "today-tasks" && ((teacherTasksDemo || teacherTasksLinked || isTeacherRoomPreview)
+                ? <TeacherTasks key={selected.classId} classId={selected.classId} previewMode={isTeacherRoomPreview} onDirtyChange={value => { roundDirty.current = value; }} />
                 : <TeacherServiceConnection page={teacherPage} onOpen={openTeacherPage} />)}
-              {teacherPage === "class-board" && (classBoardServerReady && !isTeacherRoomPreview
-                ? <TeacherClassBoard key={selected.classId} classId={selected.classId} onDirtyChange={value => { roundDirty.current = value; }} />
+              {teacherPage === "class-board" && ((classBoardServerReady || isTeacherRoomPreview)
+                ? <TeacherClassBoard key={selected.classId} classId={selected.classId} previewMode={isTeacherRoomPreview} onNavigate={openTeacherPage} onDirtyChange={value => { roundDirty.current = value; }} />
                 : <TeacherServiceConnection page={teacherPage} onOpen={openTeacherPage} />)}
-              {teacherPage === "students" && <section className="panel student-cards-panel"><div className="page-header"><div><h2>입장 카드</h2><p>학생 등록과 입장 카드를 이곳에서 관리해요.</p></div></div>
-                <div className="class-code">
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", flexWrap: "wrap", gap: "6px" }}>
-                    <span>학급 코드</span>
-                    {!isEditingClassCode && (
-                      <button
-                        type="button"
-                        className="small outline"
-                        disabled={busy}
-                        onClick={() => {
-                          setIsEditingClassCode(true);
-                          setEditingClassCodeInput(selected.classCode || "");
+              {teacherPage === "students" && <section className="panel student-cards-panel">
+                <div className="page-header student-cards-head">
+                  <div>
+                    <h2 data-teacher-page-title tabIndex={-1}>학생 · 입장 카드</h2>
+                    <p>학생 명단 등록과 개인 4자리 입장 카드 복사·출력·재발급을 한곳에서 관리해요.</p>
+                  </div>
+                  <span className="world-badge world-badge--active">
+                    총 {membersLoading && members.length === 0 ? selected.memberCount : members.length}명
+                  </span>
+                </div>
+
+                <div className="roster-guild-strip">
+                  <div className="roster-code-block">
+                    <span className="roster-code-label">학급 코드</span>
+                    {isEditingClassCode ? (
+                      <form
+                        className="roster-code-edit-form"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          void saveQuickClassCode();
                         }}
                       >
-                        코드 수정
-                      </button>
+                        <input
+                          className="roster-code-input"
+                          aria-label="새 학급 코드 입력"
+                          maxLength={12}
+                          value={editingClassCodeInput}
+                          onChange={(e) => setEditingClassCodeInput(e.target.value.toUpperCase())}
+                          placeholder="4~12자리 영문/숫자"
+                          required
+                          autoFocus
+                        />
+                        <button type="submit" className="small primary-cta" disabled={busy || !editingClassCodeInput.trim()}>
+                          저장
+                        </button>
+                        <button type="button" className="small outline" disabled={busy} onClick={() => setIsEditingClassCode(false)}>
+                          취소
+                        </button>
+                      </form>
+                    ) : (
+                      <div className="roster-code-display">
+                        <strong className="roster-code-value">{selected.classCode || "확인 중…"}</strong>
+                        <button
+                          type="button"
+                          className="small outline code-copy-btn"
+                          disabled={!selected.classCode}
+                          onClick={() => void copyCode(selected.classCode, `class:${selected.classId}`)}
+                        >
+                          {copiedKey === `class:${selected.classId}` ? "복사됨 ✓" : "복사"}
+                        </button>
+                        <button
+                          type="button"
+                          className="small outline"
+                          disabled={busy}
+                          onClick={() => {
+                            setIsEditingClassCode(true);
+                            setEditingClassCodeInput(selected.classCode || "");
+                          }}
+                        >
+                          코드 수정
+                        </button>
+                      </div>
                     )}
                   </div>
-                  {isEditingClassCode ? (
-                    <form
-                      style={{ display: "flex", gap: "6px", alignItems: "center", width: "100%", margin: "6px 0" }}
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        void saveQuickClassCode();
-                      }}
+
+                  <div className="roster-quick-actions">
+                    <WorldButton
+                      variant={members.length === 0 ? "primary" : "secondary"}
+                      className="roster-add-btn"
+                      aria-expanded={showCardImporter}
+                      onClick={() => setShowCardImporter((v) => !v)}
                     >
-                      <input
-                        style={{ fontSize: "1.1rem", fontWeight: "700", textTransform: "uppercase", padding: "6px 10px" }}
-                        maxLength={12}
-                        value={editingClassCodeInput}
-                        onChange={(e) => setEditingClassCodeInput(e.target.value.toUpperCase())}
-                        placeholder="4~12자리 영문/숫자"
-                        required
-                        autoFocus
-                      />
-                      <button type="submit" className="small primary-cta" disabled={busy || !editingClassCodeInput.trim()}>
-                        저장
-                      </button>
-                      <button type="button" className="small outline" disabled={busy} onClick={() => setIsEditingClassCode(false)}>
-                        취소
-                      </button>
-                    </form>
-                  ) : (
-                    <strong>{selected.classCode || "확인 중…"}</strong>
-                  )}
-                  <small>학생이 로그인할 때 사용하는 코드예요. (4~12자 영문/숫자)</small>
+                      {showCardImporter ? "명단 등록 닫기" : "+ 학생 명단 등록"}
+                    </WorldButton>
+                    <button
+                      type="button"
+                      disabled={busy || activeMemberUids.length === 0}
+                      onClick={() => void preparePrint(activeMemberUids)}
+                    >
+                      전체 카드 출력 ({activeMemberUids.length})
+                    </button>
+                    <button
+                      type="button"
+                      className="outline"
+                      disabled={busy || activeMemberUids.length === 0}
+                      onClick={() => setConfirmBatchReissue({ studentUids: activeMemberUids, label: `전체 학생 ${activeMemberUids.length}명` })}
+                    >
+                      4자리 일괄 재발급
+                    </button>
+                  </div>
                 </div>
 
-                <div style={{ margin: "14px 0" }}>
-                  <button type="button" className={members.length === 0 ? "primary-cta" : "outline"} onClick={() => setShowCardImporter((v) => !v)}>
-                    {showCardImporter ? "명단 등록 닫기" : "📋 엑셀·PDF·한글·복사로 학생 명단 등록하기"}
+                {showCardImporter && (
+                  <div className="roster-register-drawer">
+                    <div className="roster-register-mode-bar segmented-track" role="tablist" aria-label="학생 등록 방식">
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={rosterRegisterMode === "importer"}
+                        className={`tab-btn${rosterRegisterMode === "importer" ? " is-active active" : ""}`}
+                        onClick={() => setRosterRegisterMode("importer")}
+                      >
+                        파일·명단 복사 자동 등록
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={rosterRegisterMode === "direct"}
+                        className={`tab-btn${rosterRegisterMode === "direct" ? " is-active active" : ""}`}
+                        onClick={() => setRosterRegisterMode("direct")}
+                      >
+                        직접 한 줄씩 입력
+                      </button>
+                    </div>
+                    {rosterRegisterMode === "importer" ? (
+                      <StudentRosterImporter
+                        busy={busy}
+                        onCancel={() => setShowCardImporter(false)}
+                        onRegister={async (names) => {
+                          await registerBatchStudents(names);
+                          setShowCardImporter(false);
+                        }}
+                      />
+                    ) : (
+                      <form onSubmit={(event) => void register(event)} className="stack teacher-page-form roster-direct-form">
+                        <label>
+                          이름 또는 별명을 한 줄에 한 명씩 적어 주세요. (최대 40명, 별명 권장)
+                          <textarea
+                            rows={4}
+                            value={namesInput}
+                            onChange={(event) => setNamesInput(event.target.value)}
+                            placeholder={"가람\n나래\n민준2\n별님 A"}
+                          />
+                        </label>
+                        <div className="action-row">
+                          <WorldButton type="submit" variant="primary" className="roster-direct-submit" disabled={busy || !namesInput.trim()}>
+                            {busy ? "등록 중…" : "학생 등록하고 카드 만들기"}
+                          </WorldButton>
+                          <button type="button" className="outline" disabled={busy} onClick={() => setShowCardImporter(false)}>
+                            닫기
+                          </button>
+                        </div>
+                      </form>
+                    )}
+                  </div>
+                )}
+
+                <div className="card-code-notice">
+                  <div className="card-code-notice-copy">
+                    <span>개인 코드는 선생님에게만 표시되며, 탭을 벗어나거나 5분이 지나면 자동으로 가려져요.</span>
+                    {cardCodeSecondsLeft !== null && !cardCodesHidden ? (
+                      <span className={`world-badge card-timer-badge ${cardCodeSecondsLeft <= 60 ? "world-badge--urgent" : "world-badge--active"}`}>
+                        남은 표시 시간 {formatCountdown(cardCodeSecondsLeft)}
+                      </span>
+                    ) : cardCodesHidden ? (
+                      <span className="world-badge world-badge--muted">개인 코드 가려짐</span>
+                    ) : null}
+                  </div>
+                  <button
+                    type="button"
+                    className="small outline"
+                    disabled={cardCodesLoading || activeMemberUids.length === 0}
+                    onClick={() => void loadCardCodes()}
+                  >
+                    {cardCodesLoading ? "코드 확인 중…" : cardCodesHidden ? "코드 다시 보기" : "시간 연장 / 새로고침"}
                   </button>
                 </div>
-                {showCardImporter && (
-                  <StudentRosterImporter
-                    busy={busy}
-                    onCancel={() => setShowCardImporter(false)}
-                    onRegister={async (names) => {
-                      await registerBatchStudents(names);
-                      setShowCardImporter(false);
-                    }}
-                  />
+
+                {cardCodesError && (
+                  <p className="world-toast world-toast--error" role="alert">
+                    개인 코드를 불러오지 못했어요. 시간 연장 / 새로고침을 눌러 다시 시도해 주세요.
+                  </p>
                 )}
 
-                {members.length > 0 ? <details className="student-registration"><summary>직접 이름 적어 등록하기</summary><form onSubmit={(event) => void register(event)} className="stack teacher-page-form"><label>이름 또는 별명을 한 줄에 한 명씩 적어 주세요. 별명을 권장해요.<textarea rows={4} value={namesInput} onChange={(event) => setNamesInput(event.target.value)} placeholder={"가람\n나래"} /></label><button disabled={busy}>학생 등록하고 카드 만들기</button></form></details>
-                  : <form onSubmit={(event) => void register(event)} className="stack teacher-page-form"><h3>직접 이름 적어 등록하기</h3><label>이름 또는 별명을 한 줄에 한 명씩 적어 주세요. 별명을 권장해요.<textarea rows={4} value={namesInput} onChange={(event) => setNamesInput(event.target.value)} placeholder={"가람\n나래"} /></label><button disabled={busy}>학생 등록하고 카드 만들기</button></form>}
-                <div className="card-list-heading"><div><h3>학생 명단 · {membersLoading && members.length === 0 ? selected.memberCount : members.length}명</h3><p className="field-help">출력할 학생을 선택하거나 학급 전체 카드를 바로 출력하세요.</p></div>
-                  <div className="action-row">
-                    <button type="button" disabled={busy || activeMemberUids.length === 0} onClick={() => void preparePrint(activeMemberUids)}>전체 카드 {activeMemberUids.length}장 출력</button>
-                    <button type="button" className="outline" disabled={busy || activeMemberUids.length === 0} onClick={() => setConfirmBatchReissue({ studentUids: activeMemberUids, label: `전체 학생 ${activeMemberUids.length}명` })}>4자리 코드로 전체 재발급</button>
-                  </div>
-                </div>
-                <div className="card-code-notice"><span>개인 코드는 선생님에게만 표시돼요. 다른 화면으로 이동하거나 5분이 지나면 가려집니다.</span><button type="button" className="small outline" disabled={cardCodesLoading || activeMemberUids.length === 0} onClick={() => void loadCardCodes()}>{cardCodesLoading ? "코드 확인 중…" : cardCodesHidden ? "코드 다시 보기" : "코드 새로고침"}</button></div>
-                {cardCodesError && <p className="message error" role="alert">개인 코드를 불러오지 못했어요. 코드 새로고침을 눌러 다시 시도해 주세요.</p>}
                 {Object.values(cardCodes).some((code) => code && code.length > 4) && (
-                  <div className="card-code-notice legacy-code-alert" style={{ background: "#fef3c7", borderColor: "#f59e0b", color: "#92400e", margin: "8px 0" }}>
-                    <span>⚠️ 이전에 발급된 긴 12자리 구 코드를 사용하는 학생이 있어요. <strong>'4자리 코드로 전체 재발급'</strong>을 누르면 4자리 새 코드로 즉시 교체됩니다.</span>
+                  <div className="world-toast legacy-code-alert" role="status">
+                    <span>
+                      이전에 발급된 긴 12자리 구 코드를 사용하는 학생이 있어요.{" "}
+                      <strong>4자리 일괄 재발급</strong>을 누르면 4자리 새 코드로 즉시 교체돼요.
+                    </span>
                   </div>
                 )}
-                <div className="page-actions card-filters"><label>이름 검색<input type="search" value={memberSearch} onChange={(event) => setMemberSearch(event.target.value)} /></label><label>입장 상태<select value={memberFilter} onChange={(event) => setMemberFilter(event.target.value)}><option value="all">전체</option><option value="active">입장 가능</option><option value="blocked">입장 불가</option></select></label></div>
-                <div className="card-selection-toolbar">
-                  <button type="button" className="small outline" disabled={busy || activeMemberUids.length === 0} onClick={() => setSelectedCardUids(activeMemberUids)}>전체 선택</button>
-                  <button type="button" className="small outline" disabled={busy || selectedCardUids.length === 0} onClick={() => setSelectedCardUids([])}>선택 해제</button>
-                  <button type="button" disabled={busy || selectedCardUids.length === 0} onClick={() => void preparePrint(selectedCardUids)}>선택한 카드 {selectedCardUids.length}장 출력</button>
-                  <button type="button" className="small outline" disabled={busy || selectedCardUids.length === 0} onClick={() => setConfirmBatchReissue({ studentUids: selectedCardUids, label: `선택한 학생 ${selectedCardUids.length}명` })}>선택한 카드 4자리로 재발급</button>
+
+                <div className="roster-toolbar">
+                  <div className="roster-toolbar-filters">
+                    <label className="roster-search-field">
+                      <span className="roster-filter-label">이름 검색</span>
+                      <input
+                        type="search"
+                        value={memberSearch}
+                        onChange={(event) => setMemberSearch(event.target.value)}
+                        placeholder="학생 이름·별명"
+                      />
+                    </label>
+                    <label className="roster-status-field">
+                      <span className="roster-filter-label">입장 상태</span>
+                      <select value={memberFilter} onChange={(event) => setMemberFilter(event.target.value)}>
+                        <option value="all">전체 ({members.length})</option>
+                        <option value="active">입장 가능 ({activeMemberUids.length})</option>
+                        <option value="blocked">입장 불가 ({members.length - activeMemberUids.length})</option>
+                      </select>
+                    </label>
+                  </div>
+
+                  <div className="card-selection-toolbar">
+                    <button
+                      type="button"
+                      className="small outline"
+                      disabled={busy || activeMemberUids.length === 0}
+                      onClick={() => setSelectedCardUids(activeMemberUids)}
+                    >
+                      전체 선택
+                    </button>
+                    <button
+                      type="button"
+                      className="small outline"
+                      disabled={busy || selectedCardUids.length === 0}
+                      onClick={() => setSelectedCardUids([])}
+                    >
+                      선택 해제
+                    </button>
+                    {selectedCardUids.length > 0 && (
+                      <>
+                        <button
+                          type="button"
+                          className="small"
+                          disabled={busy}
+                          onClick={() => void preparePrint(selectedCardUids)}
+                        >
+                          선택 {selectedCardUids.length}장 출력
+                        </button>
+                        <button
+                          type="button"
+                          className="small outline"
+                          disabled={busy}
+                          onClick={() => setConfirmBatchReissue({ studentUids: selectedCardUids, label: `선택한 학생 ${selectedCardUids.length}명` })}
+                        >
+                          선택 4자리 재발급
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </div>
-                {membersLoading && members.length === 0 ? <p role="status">학생 명단을 불러오는 중이에요…</p> : members.length === 0 ? <p className="muted">아직 등록한 학생이 없어요. 학생을 등록하면 입장 카드를 출력할 수 있어요.</p> :
-                  filteredMembers.length === 0 ? <p className="muted">조건에 맞는 학생이 없어요.</p> :
-                    <ol className="student-card-list">{filteredMembers.map((member) => {
+
+                {membersLoading && members.length === 0 ? (
+                  <p className="world-state" role="status">학생 명단을 불러오는 중이에요…</p>
+                ) : members.length === 0 ? (
+                  <div className="world-state roster-empty-state">
+                    <p>아직 등록한 학생이 없어요. 위 <strong>+ 학생 명단 등록</strong>을 눌러 명단을 추가해 보세요.</p>
+                  </div>
+                ) : filteredMembers.length === 0 ? (
+                  <p className="world-state" role="status">검색 조건에 맞는 학생이 없어요.</p>
+                ) : (
+                  <ol className="student-card-list">
+                    {filteredMembers.map((member) => {
                       const checked = selectedCardUids.includes(member.studentUid);
                       const isEditing = editingMemberUid === member.studentUid;
-                      return <li key={member.studentUid} className={`student-card-row${checked ? " is-selected" : ""}`}>
-                        <label className="student-card-choice"><input type="checkbox" checked={checked} disabled={member.accessStatus !== "active"} onChange={(event) => setSelectedCardUids((old) => event.target.checked ? [...old, member.studentUid] : old.filter((uid) => uid !== member.studentUid))} /><span className="student-card-number">{members.indexOf(member) + 1}</span><strong>{member.displayName}</strong></label>
-                        {isEditing ? <div className="action-row"><input aria-label="새 학생 이름" value={editingMemberName} maxLength={20} onChange={(event) => setEditingMemberName(event.target.value)} /><button type="button" className="small primary-cta" disabled={busy || !editingMemberName.trim()} onClick={() => void saveMemberName(member)}>저장</button><button type="button" className="small outline" disabled={busy} onClick={() => { setEditingMemberUid(null); setEditingMemberName(""); }}>취소</button></div>
-                          : <div className="student-card-code">개인 코드 <code>{member.accessStatus !== "active" ? "입장 불가" : cardCodes[member.studentUid] ?? (cardCodesLoading ? "확인 중…" : cardCodesHidden ? "가려짐" : member.printableCardAvailable ? "코드 확인 필요" : "이전 카드 · 재발급 필요")}</code></div>}
-                        <div className="student-card-actions"><span className="student-card-status">{member.accessStatus !== "active" ? "입장 불가" : member.printableCardAvailable ? "입장 가능 · 출력 가능" : "입장 가능 · 첫 출력 때 재발급"}</span>
-                          {!isEditing && <button type="button" className="small outline" disabled={busy} onClick={() => { setEditingMemberUid(member.studentUid); setEditingMemberName(member.displayName); }}>이름 수정</button>}
-                          <button type="button" className="small outline" disabled={busy || member.accessStatus !== "active"} onClick={() => setConfirmMember({member,action:"rotate"})}>재발급</button>
-                          <button type="button" className="small outline" disabled={busy} onClick={() => member.accessStatus === "active" ? setConfirmMember({member,action:"block"}) : void changeAccess(member)}>{member.accessStatus === "active" ? "입장 차단" : "차단 해제"}</button>
-                          <button type="button" className="small danger outline" disabled={busy} onClick={() => setConfirmMember({member,action:"remove"})}>삭제</button></div>
-                      </li>;
-                    })}</ol>}
+                      const visibleCode = member.accessStatus === "active" ? cardCodes[member.studentUid] : undefined;
+                      const statusBadge = member.accessStatus !== "active"
+                        ? { label: "입장 불가", tone: "world-badge--urgent" }
+                        : member.printableCardAvailable
+                          ? { label: "입장 가능", tone: "world-badge--active" }
+                          : { label: "첫 출력 재발급", tone: "world-badge--muted" };
+
+                      return (
+                        <li key={member.studentUid} className={`student-card-row${checked ? " is-selected" : ""}${member.accessStatus !== "active" ? " is-blocked" : ""}`}>
+                          <label className="student-card-choice">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              disabled={member.accessStatus !== "active"}
+                              onChange={(event) => setSelectedCardUids((old) => event.target.checked ? [...old, member.studentUid] : old.filter((uid) => uid !== member.studentUid))}
+                            />
+                            <span className="student-card-number">{members.indexOf(member) + 1}</span>
+                            <strong className="student-card-name">{member.displayName}</strong>
+                            <span className={`world-badge ${statusBadge.tone}`}>{statusBadge.label}</span>
+                          </label>
+
+                          {isEditing ? (
+                            <div className="student-inline-edit">
+                              <input
+                                aria-label="새 학생 이름"
+                                value={editingMemberName}
+                                maxLength={20}
+                                onChange={(event) => setEditingMemberName(event.target.value)}
+                                onKeyDown={(event) => {
+                                  if (event.key === "Enter") {
+                                    event.preventDefault();
+                                    void saveMemberName(member);
+                                  } else if (event.key === "Escape") {
+                                    setEditingMemberUid(null);
+                                    setEditingMemberName("");
+                                  }
+                                }}
+                                autoFocus
+                              />
+                              <button
+                                type="button"
+                                className="small primary-cta"
+                                disabled={busy || !editingMemberName.trim()}
+                                onClick={() => void saveMemberName(member)}
+                              >
+                                저장
+                              </button>
+                              <button
+                                type="button"
+                                className="small outline"
+                                disabled={busy}
+                                onClick={() => { setEditingMemberUid(null); setEditingMemberName(""); }}
+                              >
+                                취소
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="student-card-code">
+                              <span className="student-code-label">개인 코드</span>
+                              <code className={`student-code-pill${visibleCode ? "" : " is-muted"}`}>
+                                {member.accessStatus !== "active"
+                                  ? "차단됨"
+                                  : visibleCode ?? (cardCodesLoading ? "확인 중…" : cardCodesHidden ? "가려짐" : member.printableCardAvailable ? "확인 필요" : "재발급 필요")}
+                              </code>
+                              {visibleCode && (
+                                <button
+                                  type="button"
+                                  className="small outline code-copy-btn"
+                                  aria-label={`${member.displayName} 개인 코드 복사`}
+                                  onClick={() => void copyCode(visibleCode, `student:${member.studentUid}`)}
+                                >
+                                  {copiedKey === `student:${member.studentUid}` ? "복사됨 ✓" : "복사"}
+                                </button>
+                              )}
+                            </div>
+                          )}
+
+                          <div className="student-card-actions">
+                            {!isEditing && (
+                              <button
+                                type="button"
+                                className="small outline"
+                                disabled={busy}
+                                onClick={() => { setEditingMemberUid(member.studentUid); setEditingMemberName(member.displayName); }}
+                              >
+                                이름 수정
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              className="small outline"
+                              disabled={busy || member.accessStatus !== "active"}
+                              onClick={() => setConfirmMember({ member, action: "rotate" })}
+                            >
+                              재발급
+                            </button>
+                            <button
+                              type="button"
+                              className="small outline"
+                              disabled={busy}
+                              onClick={() => member.accessStatus === "active" ? setConfirmMember({ member, action: "block" }) : void changeAccess(member)}
+                            >
+                              {member.accessStatus === "active" ? "입장 차단" : "차단 해제"}
+                            </button>
+                            <button
+                              type="button"
+                              className="small danger outline"
+                              disabled={busy}
+                              onClick={() => setConfirmMember({ member, action: "remove" })}
+                            >
+                              삭제
+                            </button>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                )}
               </section>}
-              {(["overview","rounds","status","history"] as TeacherPage[]).includes(teacherPage) && <TeacherRounds key={selected.classId} classId={selected.classId} gradeBand={selected.gradeBand} members={members} view={teacherPage as "overview" | "rounds" | "status" | "history"} statusTarget={teacherStatusTarget} onNavigate={openTeacherPage} onDirtyChange={(value) => { roundDirty.current = value; }} onRegisterStudents={registerBatchStudents} />}
-              {teacherPage === "mailbox" && (teacherMailServerReady ? <TeacherMailbox key={selected.classId} classId={selected.classId} api={isTeacherRoomPreview ? previewTeacherMailApi : undefined} /> : <TeacherServiceConnection page="mailbox" onOpen={openTeacherPage} />)}
-              {teacherPage === "assignments" && (isTeacherRoomPreview ? <section className="panel"><h2>배정 확인</h2><p>개발 미리보기에는 가상 배정 결과가 없어요.</p></section> : <TeacherAssignments key={selected.classId} classId={selected.classId} />)}
-              {teacherPage === "settings" && <><section className="panel"><form onSubmit={(event) => void updateClassBasicInfo(event)} className="stack teacher-page-form"><h2>학급 기본 정보 수정</h2><p className="field-help">학급 이름 오타를 고치거나 학급 코드·학년도·학년군(기본 미션 40개 구성 기준)을 수정할 수 있어요.</p><div className="form-grid"><label>학급 이름<input value={editClassName} maxLength={40} onChange={(event) => setEditClassName(event.target.value)} required /></label><label>학급 코드<input value={editClassCode} maxLength={12} onChange={(event) => setEditClassCode(event.target.value.toUpperCase())} placeholder="예: SUN2026" required /></label><label>학년도<input type="number" value={editClassYear} onChange={(event) => setEditClassYear(Number(event.target.value))} required /></label><label>학년군<select value={editClassGrade} onChange={(event) => setEditClassGrade(event.target.value)}><option value="lower">1~2학년</option><option value="middle">3~4학년</option><option value="upper">5~6학년</option></select></label></div><p className="field-help">학급 코드를 바꾸면 기존에 인쇄한 카드의 학급 코드도 변경되므로 학생들에게 바뀐 코드를 안내해 주세요.</p><div className="action-row"><button type="submit" disabled={busy || !editClassName.trim()}>학급 정보 저장</button></div></form></section>{!isTeacherRoomPreview && <TeacherServices key={selected.classId} classId={selected.classId} />}<section className="panel"><h2>정보 요청·삭제</h2><p>학생이 보낸 정보 열람·정정·삭제 요청을 확인하고, 학급 전체가 더 이상 필요 없을 때 데이터를 삭제하는 곳이에요. 학생 요청은 접수만 되며 이 화면에서 자동으로 정정·삭제되지는 않아요. 개별 학생의 이름 수정이나 삭제는 입장 카드 메뉴에서 바로 처리할 수 있어요.</p><div className="action-row"><button type="button" className="small outline" onClick={() => openTeacherPage("students")}>입장 카드(학생 이름 수정·삭제)로 이동</button></div></section>{isTeacherRoomPreview ? <section className="panel"><h2>학생 정보 요청</h2><p>미리보기에서는 가상 요청이 없는 상태를 표시해요.</p><p role="status">접수된 요청이 없어요.</p></section> : <TeacherRights classId={selected.classId} />}<section className="panel"><h2>학급 데이터 삭제</h2><p>모든 시즌을 보관하거나 취소(또는 삭제)한 뒤 학급, 학생 카드와 활동 기록을 영구 삭제할 수 있어요. 되돌릴 수 없습니다.</p><label>확인을 위해 학급 이름 입력<input value={deleteName} onChange={(e) => setDeleteName(e.target.value)} /></label><button className="danger" disabled={busy || deleteName !== selected.name} onClick={() => void deleteClass()}>학급 데이터 영구 삭제</button></section></>}
+              {(["overview","rounds","status","history"] as TeacherPage[]).includes(teacherPage) && <TeacherRounds key={selected.classId} classId={selected.classId} gradeBand={selected.gradeBand} members={members} view={teacherPage as "overview" | "rounds" | "status" | "history"} statusTarget={teacherStatusTarget} previewMode={isTeacherRoomPreview} onNavigate={openTeacherPage} onDirtyChange={(value) => { roundDirty.current = value; }} onRegisterStudents={registerBatchStudents} />}
+              {teacherPage === "mailbox" && ((teacherMailServerReady || isTeacherRoomPreview) ? <TeacherMailbox key={selected.classId} classId={selected.classId} api={isTeacherRoomPreview ? previewTeacherMailApi : undefined} /> : <TeacherServiceConnection page="mailbox" onOpen={openTeacherPage} />)}
+              {teacherPage === "assignments" && <TeacherAssignments key={selected.classId} classId={selected.classId} previewMode={isTeacherRoomPreview} />}
+              {teacherPage === "settings" && (
+                <div className="settings-stack">
+                  <section className="panel settings-panel">
+                    <form onSubmit={(event) => void updateClassBasicInfo(event)} className="stack teacher-page-form">
+                      <div className="settings-panel-head">
+                        <div>
+                          <h2 data-teacher-page-title tabIndex={-1}>학급 기본 정보 · 코드 수정</h2>
+                          <p className="field-help">학급 이름 오타를 고치거나 학급 코드·학년도·학년군(기본 미션 40개 구성 기준)을 수정해요.</p>
+                        </div>
+                      </div>
+                      <div className="form-grid">
+                        <label>
+                          학급 이름
+                          <input value={editClassName} maxLength={40} onChange={(event) => setEditClassName(event.target.value)} required />
+                        </label>
+                        <label>
+                          학급 코드
+                          <input value={editClassCode} maxLength={12} onChange={(event) => setEditClassCode(event.target.value.toUpperCase())} placeholder="예: SUN2026" required />
+                        </label>
+                        <label>
+                          학년도
+                          <input type="number" value={editClassYear} onChange={(event) => setEditClassYear(Number(event.target.value))} required />
+                        </label>
+                        <label>
+                          학년군
+                          <select value={editClassGrade} onChange={(event) => setEditClassGrade(event.target.value)}>
+                            <option value="lower">1~2학년</option>
+                            <option value="middle">3~4학년</option>
+                            <option value="upper">5~6학년</option>
+                          </select>
+                        </label>
+                      </div>
+                      <p className="field-help">학급 코드를 바꾸면 기존에 인쇄한 카드의 학급 코드도 변경되므로 학생들에게 바뀐 코드를 안내해 주세요.</p>
+                      <div className="action-row">
+                        <WorldButton type="submit" variant="primary" className="settings-save-btn" disabled={busy || !editClassName.trim()}>
+                          {busy ? "저장 중…" : "학급 정보 저장"}
+                        </WorldButton>
+                      </div>
+                    </form>
+                  </section>
+
+                  <TeacherServices
+                    key={selected.classId}
+                    classId={selected.classId}
+                    previewMode={isTeacherRoomPreview}
+                    onDirtyChange={(value) => { roundDirty.current = value; }}
+                  />
+
+                  <section className="panel settings-rights-panel" aria-labelledby="settings-rights-title">
+                    <div className="settings-panel-head">
+                      <div>
+                        <h2 id="settings-rights-title">학생 정보 요청 및 권리 안내</h2>
+                        <p className="field-help">
+                          학생이 보낸 열람·정정·삭제 요청을 비공개로 확인해요. 요청은 접수만 되며 자동으로 변경되지 않아요.
+                          개별 학생의 이름 수정이나 삭제는 입장 카드 화면에서 바로 처리할 수 있어요.
+                        </p>
+                      </div>
+                      <button type="button" className="small outline" onClick={() => openTeacherPage("students")}>
+                        입장 카드로 이동 →
+                      </button>
+                    </div>
+                    {isTeacherRoomPreview ? (
+                      <p className="world-state" role="status">접수된 학생 정보 요청이 없어요. (미리보기 상태)</p>
+                    ) : (
+                      <div className="settings-rights-embedded">
+                        <TeacherRights classId={selected.classId} />
+                      </div>
+                    )}
+                  </section>
+
+                  <section className="panel settings-danger-zone" aria-labelledby="settings-danger-title">
+                    <div className="settings-panel-head">
+                      <div>
+                        <span className="world-badge world-badge--urgent">위험 구역</span>
+                        <h2 id="settings-danger-title">학급 데이터 영구 삭제</h2>
+                        <p className="field-help">
+                          모든 시즌을 보관하거나 취소한 뒤 학급, 학생 입장 카드와 활동 기록을 영구 삭제할 수 있어요. 삭제하면 복구할 수 없어요.
+                        </p>
+                      </div>
+                    </div>
+                    <label className="settings-danger-confirm-field">
+                      삭제 확인을 위해 학급 이름(<strong>{selected.name}</strong>)을 정확히 입력하세요
+                      <input
+                        value={deleteName}
+                        placeholder={selected.name}
+                        onChange={(e) => setDeleteName(e.target.value)}
+                      />
+                    </label>
+                    <div className="action-row">
+                      <WorldButton
+                        variant="danger"
+                        disabled={busy || deleteName !== selected.name}
+                        onClick={() => setConfirmDeleteSelectedClass(true)}
+                      >
+                        학급 데이터 영구 삭제
+                      </WorldButton>
+                    </div>
+                  </section>
+                </div>
+              )}
+              </div>
             </div></div>}
+          {pendingTeacherNav && <ConfirmDialog title="저장하지 않은 내용이 있어요" detail={pendingTeacherNav.detail} confirmLabel="입력 버리고 이동" busy={busy} onCancel={() => setPendingTeacherNav(null)} onConfirm={() => { const next = pendingTeacherNav; setPendingTeacherNav(null); next.proceed(); }} />}
+          {confirmDeleteSelectedClass && selected && <ConfirmDialog title={`${selected.name} 학급을 영구 삭제할까요?`} detail={`${selected.name} 학급의 시즌·쪽지·입장 카드·학생 계정이 영구 삭제되며 되돌릴 수 없어요.`} confirmLabel="학급 영구 삭제" busy={busy} onCancel={() => setConfirmDeleteSelectedClass(false)} onConfirm={() => void deleteClass()} />}
           {classToDelete && <ConfirmDialog title={`${classToDelete.name} 학급을 삭제할까요?`} detail={`${classToDelete.name} 학급의 학생 명단, 입장 카드, 시즌과 쪽지 활동 기록이 완전히 삭제되며 복구할 수 없습니다.`} confirmLabel="학급 영구 삭제" busy={busy} onCancel={() => setClassToDelete(null)} onConfirm={async () => { if (isTeacherRoomPreview) { setClassToDelete(null); setNotice("개발 미리보기에서는 학급 데이터를 삭제하지 않아요."); return; } const target = classToDelete; setClassToDelete(null); await task(async () => { await call<object, object>("deleteClassData", { classId: target.classId, requestId: crypto.randomUUID() }); if (selected?.classId === target.classId) { setSelected(null); setMembers([]); } await loadTeacher(); setNotice(`${target.name} 학급 데이터를 삭제했어요.`); }); }} />}
           {confirmMember && <ConfirmDialog title={confirmMember.action === "rotate" ? "입장 카드를 재발급하고 출력할까요?" : confirmMember.action === "remove" ? "이 학생을 명단에서 삭제할까요?" : "학생 입장을 차단할까요?"} detail={confirmMember.action === "rotate" ? `${confirmMember.member.displayName} 학생의 이전 카드는 즉시 사용할 수 없어요. 새 카드 한 장을 이어서 출력합니다.` : confirmMember.action === "remove" ? `${confirmMember.member.displayName} 학생의 입장 카드와 명단 정보를 삭제합니다. 진행 중인 시즌에 참여하고 있는 학생은 먼저 시즌을 중지하거나 학생 참여를 중단해야 삭제할 수 있어요.` : `${confirmMember.member.displayName} 학생은 차단 해제 전까지 입장할 수 없어요.`} confirmLabel={confirmMember.action === "rotate" ? "재발급 후 출력" : confirmMember.action === "remove" ? "학생 삭제" : "입장 차단"} busy={busy} onCancel={() => setConfirmMember(null)} onConfirm={() => { const target = confirmMember; setConfirmMember(null); if (target.action === "rotate") void rotate(target.member); else if (target.action === "remove") void removeMember(target.member); else void changeAccess(target.member); }} />}
           {confirmBatchReissue && <ConfirmDialog title={`${confirmBatchReissue.label}의 카드를 4자리 새 코드로 재발급할까요?`} detail="새로운 4자리 코드(예: 7K9X)가 즉시 발급됩니다. 대상 학생의 이전 카드와 로그인 세션은 즉시 무효화되므로 새 카드를 인쇄하여 배부해 주세요." confirmLabel="4자리 새 코드로 재발급" busy={busy} onCancel={() => setConfirmBatchReissue(null)} onConfirm={() => void batchReissue(confirmBatchReissue.studentUids)} />}
@@ -1247,15 +1871,15 @@ function App() {
         </section></WorldPaper></WorldPageFrame> : null}
     </main>
 
-    {printSheet && selected && <div className="print-sheet-wrapper">
+    {printSheet && selected && <div className="print-sheet-wrapper" role="dialog" aria-modal="true" aria-label={`입장 카드 인쇄 미리보기 (${printSheet.cards.length}장)`}>
       <div className="print-controls-bar no-print">
         <div className="print-controls-info">
-          <strong>🖨️ 입장 카드 인쇄 미리보기 ({printSheet.cards.length}장)</strong>
-          <span>인쇄 창이 자동으로 열리지 않으면 [다시 인쇄하기]를 눌러주세요. 인쇄 후 [인쇄 완료 / 닫기]를 누르면 돌아갑니다.</span>
+          <strong>입장 카드 인쇄 미리보기 ({printSheet.cards.length}장)</strong>
+          <span>인쇄 창이 자동으로 열리지 않으면 [인쇄하기]를 눌러 주세요. ESC 키나 [닫기]로 돌아갑니다.</span>
         </div>
         <div className="action-row">
-          <button type="button" className="primary-cta" onClick={() => window.print()}>다시 인쇄하기</button>
-          <button type="button" className="outline" onClick={closePrintSheet}>인쇄 완료 / 닫기</button>
+          <WorldButton variant="primary" className="print-controls-btn" onClick={() => window.print()}>인쇄하기</WorldButton>
+          <WorldButton variant="secondary" className="print-controls-btn" onClick={closePrintSheet}>닫기 (ESC)</WorldButton>
         </div>
       </div>
       <div className="print-only">{printSheet.cards.map((card) => <div className="printed-card" key={card.studentUid}>

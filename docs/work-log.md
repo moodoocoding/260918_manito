@@ -160,3 +160,29 @@
 - **배포 후 확인 및 남은 조치**:
   - `firebase functions:list --project manito-938cc` 기준 `asia-northeast3` 75개 + `toonBooth*` 2개(총 77개) 정상 등록 확인.
   - **필수 운영 확인**: `manito-938cc` Firestore에 `system/development` (`{ virtualOnly: true }`) 또는 `system/pilotRequired` 문서가 없으면 기존 개발 학급 접근이 차단되므로 Firebase Console에서 해당 문서와 실제 로그인·호출 동작을 확인해야 한다.
+
+## 2026-12-27 · 선생님 방 웹게임형 상용 수준 UI/UX 전면 리디자인 및 브라우저 클릭 QA
+
+기준 커밋 `7fb8273` · [여섯 관점 사전·사후 검토](design-reviews/2026-12-27-teacher-room-webgame-redesign.md)
+
+- **공통 웹게임 디자인 시스템 & 교사 셸 (`world-design-system.css`, `teacher-room.css`, `WorldPage.tsx`, `teacherNavigation.ts`, `TeacherServiceHub.tsx`, `main.tsx`)**:
+  - `teacher-room.css`의 버튼 특이성 충돌을 제거하고 `primary`/`secondary`/`danger`/`danger-outline`/세그먼트 탭/칩 버튼을 명확히 분리했다. `.world-button`과 교사 버튼에 3D 픽셀 `:hover`/`:active` 눌림 물리감, `160ms` 패널 전환(`prefers-reduced-motion` 존중), 공통 `.world-progress` 게이지 바·`.world-badge`·`.world-toast`를 추가했다.
+  - 데스크톱 도트 교실 배경 좌우 노출을 복원하고, 중복 뒤로가기 3곳을 헤더 1곳(`학급 목록`, 학급 선택기에서는 숨김)으로 정리했으며 우측 버튼을 `로그아웃`으로 통일하고 교사 배지를 추가했다.
+  - 사이드바를 6그룹→**3그룹(`학급 공통 관리`, `교실 서비스`, `마니또 운영`)** sticky 길드 메뉴로 재편하고 픽셀 아이콘(`24px`)과 준비 중 배지를 적용했다. 모바일 드로어 그룹 라벨 `grid-column: 1 / -1` 및 390px 헤더 압축(`110px`)을 반영했다.
+  - `TeacherServiceHub`에 픽셀 아이콘 퀘스트 카드와 상단 빠른 이동 바(`학생·입장 카드 관리`, `서비스 켜기/끄기 설정`)를 추가하고, 개발 전용 `?teacherRoomPreview=1` 모드가 12개 교사 화면 전체를 가상 데이터로 인터랙티브하게 표시하도록 확장했다.
+- **학급·명부·입장 카드·설정 (`main.tsx`, `StudentRosterImporter.tsx`, `TeacherServices.tsx`, `style.css`)**:
+  - 학급 선택기를 `!important` 흰 SaaS 카드에서 양피지 퀘스트 카드로 전환하고 중첩 클릭 영역을 제거했다.
+  - 입장 카드 상단의 700px 과밀 툴바를 1줄 길드 스트립(학급 코드 원클릭 복사·인라인 수정·접이식 명단 등록 드로어·일괄 출력·4자리 재발급)으로 압축하고, 학생별 개인 코드 원클릭 복사, 5분 자동 가림 실시간 카운트다운, 인쇄 미리보기 `Escape` 닫기를 추가했다.
+  - `StudentRosterImporter`의 깨진 `.tab-active`·보라색 드롭존을 목재/양피지 탭과 키보드 접근 드롭존으로 교체하고, 숫자·영문·공백 포함 별명 파싱을 허용했다.
+  - `TeacherServices`를 `<CheckboxRow>` + 픽셀 아이콘 + 미저장 이탈 보호 구조로 정비하고, 교사 흐름의 `window.confirm()`을 모두 `<ConfirmDialog>`로 교체했다.
+- **마니또 운영 (`TeacherRounds.tsx`, `TeacherStudentStatus.tsx`, `TeacherAssignments.tsx`, `TeacherCommunity.tsx`, `teacher-manitto.css`)**:
+  - 시즌 설정 마법사를 빈 쪽지 단계 제거 후 **클릭 가능한 4단계 스텝바**로 축소하고, 미션 검색·영역별 전체 선택·`추천 10개 자동 선택` 프리셋, 일시정지 연장 날짜 선택기(평일 자동 생성), 회고 전용 인쇄 격리(`body.is-printing-reflections`)를 추가했다.
+  - 정상 `활동 종료`와 파괴 `시즌 취소`/`중지 및 삭제`를 시각·위치로 분리하고, 상태 확인에 학생 검색·`입장 기록 없음` 필터·데스크톱 마스터-디테일·따뜻한 양피지 2탭 대화방·경량 단일 `원문 확인`·`<textarea>` 도움 처리 입력·빈 구버전 대기함 숨김을 적용했다.
+  - 배정 확인에 학생 이름 검색과 5분 자동 가림 카운트다운·연장 버튼을 추가했다.
+- **비밀 우체통·우리 반 게시판·오늘 할 일 (`TeacherMailbox.tsx`, `teacher-mailbox.css`, `TeacherClassBoard.tsx`, `TeacherTasks.tsx`, `teacher-services.css`)**:
+  - 비밀 우체통을 민트 SaaS 테마에서 양피지/목재 **2단 마스터-디테일**로 전면 개편하고, 탭별 건수 배지와 초안 보존형 5분 열람 만료 경고·`시간 연장 (+5분)`을 구현했다.
+  - 게시판에 나무 칠판 학생 공지 미리보기, 밸런스 게임 `.world-progress` 진행률 바, 명단 경고 시 입장 카드 바로가기를 추가했고, 오늘 할 일을 `<select>`에서 클릭형 퀘스트 카드로 바꾸고 마감 경과 과제 수정 차단(`min`) 결함을 수정했다.
+- **검증 및 확인 범위**:
+  - `git diff --check`, `npm run build`(Functions + Web), 함수 단위 **35/35**, 웹·내비·QR·과제·안내 **28/28**(총 **63/63**) 통과.
+  - Playwright Chromium 실제 브라우저 클릭 QA(`1280×800`, `768×1024`, `390×844`, `320×568`) **177/177 통과**(`0 pageerror`, `0 console.error`, `0 HTTP>=400`, 전 해상도 가로 넘침 0건). 1차 QA에서 포착한 CSS/대비/아이콘/포커스 결함 6건을 수정하고 재검증했다.
+  - 미확인: 로컬 Java 부재로 Firebase Emulator Rules·통합 테스트는 미실행, 실제 Google 로그인 기반 라이브 Firebase 호출 및 모바일 실기기 스크린리더 점검은 별도 확인 필요.

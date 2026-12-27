@@ -11,81 +11,475 @@
   line-height: 1.5;
 }
 
+/* ==========================================================================
+   Teacher Room Outer Shell & Classroom Backdrop
+   ========================================================================== */
 .app-shell.teacher-world-shell {
   background-position: center top;
   background-attachment: fixed;
 }
 
+.app-shell.teacher-world-shell > .content {
+  width: 100%;
+  max-width: none;
+  padding: clamp(16px, 2.2vw, 32px);
+  padding-bottom: 56px;
+}
+
 .teacher-world-page {
-  margin-block: 8px 28px;
+  width: 100%;
+  max-width: var(--world-page-width);
+  margin: 0 auto;
 }
 
 .teacher-world-paper {
-  gap: 20px;
-  padding: clamp(16px, 2.4vw, 28px);
+  gap: 18px;
+  padding: clamp(16px, 2.2vw, 26px);
 }
 
 .teacher-preview-banner {
   margin: 0;
-  padding: 10px 12px;
-  border: 2px solid var(--world-warning-ink);
+  padding: 10px 14px;
+  border: 2px solid var(--world-wood-border);
+  border-left-width: 6px;
+  border-radius: var(--world-radius);
   background: var(--world-warning-bg);
   color: var(--world-warning-ink);
+  font-size: 0.92rem;
   font-weight: 750;
+  line-height: 1.5;
 }
 
 .teacher-world-paper .teacher-layout {
-  gap: 20px;
+  gap: 18px;
 }
 
-.teacher-world-paper button:not(.world-button) {
-  min-height: 48px;
+.teacher-stage-panel {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  animation: worldPanelEnter 160ms ease-out;
+}
+
+.teacher-world-paper [data-teacher-page-title]:focus:not(:focus-visible) {
+  outline: none;
+  box-shadow: none;
+}
+
+.teacher-world-paper [data-teacher-page-title]:focus-visible {
+  outline: 3px solid var(--world-focus);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+/* ==========================================================================
+   Specificity-Safe Web-Game Button System inside .teacher-world-paper
+   ========================================================================== */
+
+/* 1. Default bare primary button (low specificity via :where so variants win) */
+.teacher-world-paper button:where(
+  :not(
+    .world-button,
+    .outline,
+    .secondary,
+    .danger,
+    .tab-btn,
+    .tab-active,
+    .tag-remove,
+    .chip-close,
+    .icon-btn,
+    .btn-link,
+    .teacher-status-card,
+    .teacher-mailbox-row
+  )
+) {
+  min-height: 44px;
+  padding: 9px 16px;
+  border: 2px solid #194a2b;
   border-radius: var(--world-radius);
-  border: 2px solid #96774d;
-  background: var(--world-card);
-  color: var(--world-ink);
-  box-shadow: 2px 2px 0 #4f351c44;
+  background: linear-gradient(#367b45, var(--world-forest));
+  color: #fffbed;
   font: inherit;
+  font-size: 0.95rem;
   font-weight: 750;
+  line-height: 1.4;
+  box-shadow: inset 0 0 0 1px #76a16488, 2px 3px 0 #194a2b;
+  transition: transform 90ms ease, box-shadow 90ms ease, background-color 120ms ease, border-color 120ms ease;
 }
 
-.teacher-world-paper button:not(.world-button):hover:not(:disabled) {
-  background: var(--world-info-bg);
-  color: var(--world-ink);
+.teacher-world-paper button:where(
+  :not(
+    .world-button,
+    .outline,
+    .secondary,
+    .danger,
+    .tab-btn,
+    .tab-active,
+    .tag-remove,
+    .chip-close,
+    .icon-btn,
+    .btn-link,
+    .teacher-status-card,
+    .teacher-mailbox-row
+  )
+):hover:not(:disabled) {
+  background: linear-gradient(#3f8b4f, #285d34);
+  color: #fffbed;
+  transform: translateY(-1px);
+  box-shadow: inset 0 0 0 1px #86b572aa, 2px 4px 0 #194a2b;
 }
 
+.teacher-world-paper button:where(
+  :not(
+    .world-button,
+    .outline,
+    .secondary,
+    .danger,
+    .tab-btn,
+    .tab-active,
+    .tag-remove,
+    .chip-close,
+    .icon-btn,
+    .btn-link,
+    .teacher-status-card,
+    .teacher-mailbox-row
+  )
+):active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 #194a2b;
+}
+
+/* 2. Emphasized Primary CTA */
 .teacher-world-paper button.primary-cta,
 .teacher-world-paper button.class-enter-btn {
+  min-height: 48px;
+  padding: 10px 20px;
+  border: 2px solid #194a2b;
+  border-radius: var(--world-radius);
+  background: linear-gradient(#367b45, var(--world-green-bg));
+  color: #fffbed;
+  font: inherit;
+  font-weight: 800;
+  line-height: 1.4;
+  box-shadow: inset 0 0 0 2px #76a16488, inset 0 3px 0 #ffffff33, 3px 4px 0 #194a2b;
+  transition: transform 90ms ease, box-shadow 90ms ease, background-color 120ms ease;
+}
+
+.teacher-world-paper button.primary-cta:hover:not(:disabled),
+.teacher-world-paper button.class-enter-btn:hover:not(:disabled) {
+  background: linear-gradient(#3f8b4f, #285d34);
+  color: #fffbed;
+  transform: translateY(-1px);
+  box-shadow: inset 0 0 0 2px #86b572aa, inset 0 3px 0 #ffffff40, 3px 5px 0 #194a2b;
+}
+
+.teacher-world-paper button.primary-cta:active:not(:disabled),
+.teacher-world-paper button.class-enter-btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: inset 0 0 0 2px #668f56, 1px 2px 0 #194a2b;
+}
+
+/* 3. Secondary / Outline Button */
+.teacher-world-paper button.outline,
+.teacher-world-paper button.secondary {
+  min-height: 44px;
+  padding: 9px 15px;
+  border: 2px solid #96774d;
+  border-radius: var(--world-radius);
+  background: var(--world-card);
+  color: var(--world-ink);
+  font: inherit;
+  font-size: 0.94rem;
+  font-weight: 750;
+  line-height: 1.4;
+  box-shadow: 2px 2px 0 #4f351c44;
+  transition: transform 90ms ease, box-shadow 90ms ease, background-color 120ms ease, border-color 120ms ease;
+}
+
+.teacher-world-paper button.outline:hover:not(:disabled),
+.teacher-world-paper button.secondary:hover:not(:disabled) {
+  background: #f9edc9;
+  border-color: var(--world-wood);
+  color: var(--world-ink);
+  transform: translateY(-1px);
+  box-shadow: 2px 3px 0 #4f351c55;
+}
+
+.teacher-world-paper button.outline:active:not(:disabled),
+.teacher-world-paper button.secondary:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 #4f351c44;
+}
+
+/* 4. Solid Destructive Danger Button */
+.teacher-world-paper button.danger:not(.outline),
+.teacher-world-paper button.class-delete-btn {
+  min-height: 44px;
+  padding: 9px 16px;
+  border: 2px solid var(--world-danger-border);
+  border-radius: var(--world-radius);
+  background: linear-gradient(#b5442e, var(--world-danger-bg));
+  color: #fffaf5;
+  font: inherit;
+  font-size: 0.94rem;
+  font-weight: 750;
+  line-height: 1.4;
+  box-shadow: inset 0 0 0 1px #e08d7755, 2px 3px 0 #5b1d12;
+  transition: transform 90ms ease, box-shadow 90ms ease, background-color 120ms ease;
+}
+
+.teacher-world-paper button.danger:not(.outline):hover:not(:disabled),
+.teacher-world-paper button.class-delete-btn:hover:not(:disabled) {
+  background: linear-gradient(#9b3622, var(--world-danger-hover));
+  color: #fffaf5;
+  transform: translateY(-1px);
+  box-shadow: inset 0 0 0 1px #e89b8666, 2px 4px 0 #5b1d12;
+}
+
+.teacher-world-paper button.danger:not(.outline):active:not(:disabled),
+.teacher-world-paper button.class-delete-btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 #5b1d12;
+}
+
+/* 5. Outlined Destructive Button (Warm Parchment + Crimson Border & Text) */
+.teacher-world-paper button.danger.outline {
+  border: 2px solid var(--world-error-border);
+  background: var(--world-card);
+  color: var(--world-error-ink);
+  box-shadow: 2px 2px 0 #7a3b2544;
+}
+
+.teacher-world-paper button.danger.outline:hover:not(:disabled) {
+  background: var(--world-error-bg);
+  border-color: var(--world-danger-bg);
+  color: #6e2315;
+  transform: translateY(-1px);
+  box-shadow: 2px 3px 0 #7a3b2555;
+}
+
+.teacher-world-paper button.danger.outline:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 #7a3b2544;
+}
+
+/* 6. Compact Small Button Modifier (sizing only — never overrides color) */
+.teacher-world-paper button.small:where(:not(.world-button)) {
+  min-height: 38px;
+  padding: 6px 12px;
+  font-size: 0.875rem;
+}
+
+/* 7. Segmented Tabs & Step Controls */
+.teacher-world-paper .segmented-track {
+  padding: 4px;
+  border: 2px solid var(--world-gold-border);
+  border-radius: var(--world-radius);
+  background: var(--world-paper-shade);
+  gap: 4px;
+}
+
+.teacher-world-paper .teacher-status-nav button,
+.teacher-world-paper .teacher-detail-tabs button,
+.teacher-world-paper .teacher-mail-tabs button,
+.teacher-world-paper .teacher-mailbox-kinds button,
+.teacher-world-paper .round-nav button,
+.teacher-world-paper .importer-tabs button,
+.teacher-world-paper button.tab-btn,
+.teacher-world-paper button.tab-active {
+  min-height: 40px;
+  padding: 7px 14px;
+  border: 2px solid transparent;
+  border-radius: var(--world-radius);
+  background: transparent;
+  color: var(--world-muted);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 750;
+  line-height: 1.35;
+  box-shadow: none;
+  transform: none;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.teacher-world-paper .teacher-status-nav button:hover:not(:disabled),
+.teacher-world-paper .teacher-detail-tabs button:hover:not(:disabled),
+.teacher-world-paper .teacher-mail-tabs button:hover:not(:disabled),
+.teacher-world-paper .teacher-mailbox-kinds button:hover:not(:disabled),
+.teacher-world-paper .round-nav button:hover:not(:disabled),
+.teacher-world-paper .importer-tabs button:hover:not(:disabled),
+.teacher-world-paper button.tab-btn:hover:not(:disabled) {
+  background: #efe2c1;
+  border-color: var(--world-gold-border);
+  color: var(--world-ink);
+  transform: none;
+  box-shadow: none;
+}
+
+.teacher-world-paper .teacher-status-nav button[aria-pressed="true"],
+.teacher-world-paper .teacher-detail-tabs button[aria-pressed="true"],
+.teacher-world-paper .teacher-detail-tabs button.is-active,
+.teacher-world-paper .teacher-mail-tabs button[aria-pressed="true"],
+.teacher-world-paper .teacher-mail-tabs button.is-active,
+.teacher-world-paper .teacher-mailbox-kinds button[aria-pressed="true"],
+.teacher-world-paper .teacher-mailbox-kinds button.is-selected,
+.teacher-world-paper .round-nav button[aria-current="step"],
+.teacher-world-paper .importer-tabs button.active,
+.teacher-world-paper .importer-tabs button.tab-active,
+.teacher-world-paper button.tab-btn.active,
+.teacher-world-paper button.tab-active {
   border-color: #194a2b;
   background: var(--world-forest);
   color: #fffbed;
-  box-shadow: 2px 3px 0 #194a2b;
+  box-shadow: inset 0 -3px 0 #194a2b, 1px 2px 0 #194a2b44;
+  transform: none;
 }
 
-.teacher-world-paper button.danger,
-.teacher-world-paper button.class-delete-btn {
+.teacher-world-paper .teacher-status-nav button[aria-pressed="true"]:hover:not(:disabled),
+.teacher-world-paper .teacher-detail-tabs button.is-active:hover:not(:disabled),
+.teacher-world-paper .teacher-mail-tabs button.is-active:hover:not(:disabled),
+.teacher-world-paper .teacher-mailbox-kinds button[aria-pressed="true"]:hover:not(:disabled),
+.teacher-world-paper .importer-tabs button.tab-active:hover:not(:disabled),
+.teacher-world-paper button.tab-active:hover:not(:disabled) {
+  background: var(--world-forest-hover);
+  color: #fffbed;
+}
+
+/* 8. Inline Chip / Remove / Icon Buttons (never inflated to 48px boxes) */
+.teacher-world-paper .student-name-tag .tag-remove,
+.teacher-world-paper button.chip-close,
+.teacher-world-paper button.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--world-radius);
+  background: transparent;
+  color: var(--world-muted);
+  font-size: 0.95rem;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: none;
+  transform: none;
+}
+
+.teacher-world-paper .student-name-tag .tag-remove:hover:not(:disabled),
+.teacher-world-paper button.chip-close:hover:not(:disabled),
+.teacher-world-paper button.icon-btn:hover:not(:disabled) {
+  background: var(--world-error-bg);
   border-color: var(--world-error-border);
-  background: var(--world-error-ink);
-  color: #fff;
+  color: var(--world-error-ink);
+  transform: none;
+  box-shadow: none;
 }
 
+.teacher-world-paper button.btn-link {
+  min-height: 32px;
+  padding: 4px 8px;
+  border: none;
+  background: transparent;
+  color: var(--world-forest);
+  box-shadow: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.teacher-world-paper button.btn-link:hover:not(:disabled) {
+  background: var(--world-info-bg);
+  color: var(--world-forest-hover);
+  transform: none;
+  box-shadow: none;
+}
+
+/* 9. Interactive List/Card Buttons inside Teacher Sub-pages */
+.teacher-world-paper button.teacher-status-card,
+.teacher-world-paper button.teacher-mailbox-row {
+  min-height: 48px;
+  border: 2px solid var(--world-gold-border);
+  border-radius: var(--world-radius);
+  background: var(--world-card);
+  color: var(--world-ink);
+  text-align: left;
+  box-shadow: 2px 2px 0 #8a734b44;
+  transition: transform 90ms ease, box-shadow 90ms ease, border-color 120ms ease, background-color 120ms ease;
+}
+
+.teacher-world-paper button.teacher-status-card:hover:not(:disabled),
+.teacher-world-paper button.teacher-mailbox-row:hover:not(:disabled) {
+  border-color: var(--world-wood);
+  background: #fff9e3;
+  color: var(--world-ink);
+  transform: translateY(-1px);
+  box-shadow: 2px 3px 0 #72502e55;
+}
+
+.teacher-world-paper button.teacher-status-card[aria-expanded="true"],
+.teacher-world-paper button.teacher-mailbox-row[aria-pressed="true"],
+.teacher-world-paper button.teacher-mailbox-row.is-selected {
+  border-color: var(--world-forest-border);
+  background: var(--world-info-bg);
+  color: var(--world-ink);
+  box-shadow: inset 4px 0 0 var(--world-forest), 2px 2px 0 #355f3c44;
+}
+
+/* Disabled & Focus States */
 .teacher-world-paper button:focus-visible,
 .teacher-world-paper input:focus-visible,
 .teacher-world-paper textarea:focus-visible,
-.teacher-world-paper select:focus-visible {
+.teacher-world-paper select:focus-visible,
+.teacher-world-paper summary:focus-visible {
   outline: 3px solid var(--world-focus);
   outline-offset: 3px;
 }
 
 .teacher-world-paper button:disabled {
   cursor: not-allowed;
-  opacity: .58;
+  opacity: 0.56;
+  transform: none;
   box-shadow: none;
 }
 
+/* ==========================================================================
+   Unified Form Inputs inside .teacher-world-paper
+   ========================================================================== */
+.teacher-world-paper :is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  select,
+  textarea
+) {
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 2px solid #b59a6d;
+  border-radius: var(--world-radius);
+  background: #fffdf6;
+  color: var(--world-ink);
+  font-family: inherit;
+  font-size: 0.96rem;
+  line-height: 1.5;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.teacher-world-paper :is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  select,
+  textarea
+):hover:not(:disabled) {
+  border-color: var(--world-wood);
+}
+
+.teacher-world-paper textarea {
+  min-height: 96px;
+  line-height: 1.6;
+}
+
+/* ==========================================================================
+   Panels, Guild Crest Context Bar & Sticky Guild Quest Sidebar
+   ========================================================================== */
 .teacher-world-paper .panel,
-.teacher-world-paper .teacher-context,
-.teacher-world-paper .teacher-sidebar {
+.teacher-world-paper .teacher-context {
   border: 2px solid var(--world-gold-border);
   border-radius: var(--world-radius);
   background-color: var(--world-card);
@@ -96,24 +490,63 @@
 }
 
 .teacher-world-paper .teacher-context {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
   min-width: 0;
-  padding: 18px 20px;
+  padding: 14px 18px;
+  border-color: var(--world-wood-border);
+  border-left-width: 6px;
+  background-color: #fbf2db;
+  box-shadow: inset 0 0 0 1px #fffdf5, 2px 3px 0 #72502e33;
 }
 
-.teacher-world-paper .teacher-context > div,
+.teacher-context-crest {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.teacher-context-crest > div {
+  min-width: 0;
+}
+
+.teacher-context-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.teacher-world-paper .teacher-context h2 {
+  margin: 0;
+  font-size: clamp(1.1rem, 1.8vw, 1.35rem);
+  line-height: 1.3;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.teacher-world-paper .teacher-context p {
+  margin: 4px 0 0;
+  font-size: 0.9rem;
+  color: var(--world-muted);
+}
+
+.teacher-context-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .teacher-world-paper .teacher-class-picker .page-header > div,
 .teacher-service-heading,
 .teacher-service-heading > div {
   min-width: 0;
-}
-
-.teacher-world-paper .teacher-context > div {
-  flex: 1 1 220px;
-}
-
-.teacher-world-paper .teacher-context h2 {
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 
 .teacher-world-paper .teacher-context h1,
@@ -124,43 +557,131 @@
 }
 
 .teacher-world-paper .teacher-shell {
-  grid-template-columns: minmax(190px, 230px) minmax(0, 1fr);
+  display: grid;
+  grid-template-columns: minmax(212px, 246px) minmax(0, 1fr);
   gap: 18px;
+  align-items: start;
 }
 
+/* Sticky Guild Quest Menu Sidebar (Desktop) */
 .teacher-world-paper .teacher-sidebar {
-  position: static;
-  gap: 5px;
-  padding: 12px;
-}
-
-.teacher-world-paper .teacher-sidebar button {
-  min-width: 0;
-  min-height: 44px;
+  position: sticky;
+  top: 16px;
+  align-self: start;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  display: grid;
+  gap: 4px;
+  padding: 14px 12px;
+  border: 3px solid var(--world-wood-border);
   border-radius: var(--world-radius);
+  background-color: #f6e9cc;
+  background-image: var(--world-parchment-texture);
+  background-size: 512px;
   color: var(--world-ink);
-  overflow-wrap: anywhere;
-}
-
-.teacher-world-paper .teacher-sidebar button:hover:not(:disabled) {
-  background: var(--world-info-bg);
-  color: var(--world-ink);
-}
-
-.teacher-world-paper .teacher-sidebar button[aria-current="page"] {
-  border-color: var(--world-forest-border);
-  background: var(--world-info-bg);
-  color: var(--world-ink);
-  box-shadow: inset 4px 0 var(--world-forest);
+  box-shadow: inset 0 0 0 2px #fff8e6, 3px 4px 0 #4e331f44;
 }
 
 .teacher-world-paper .sidebar-label {
-  margin: 10px 8px 4px;
-  color: var(--world-muted);
-  letter-spacing: 0;
+  margin: 12px 4px 4px;
+  padding: 4px 6px;
+  border-bottom: 2px solid var(--world-gold-border);
+  color: var(--world-wood-dark);
+  font-size: 0.78rem;
+  font-weight: 850;
+  letter-spacing: 0.02em;
   text-transform: none;
 }
 
+.teacher-world-paper .teacher-sidebar .sidebar-label:first-child {
+  margin-top: 0;
+}
+
+.teacher-world-paper .teacher-sidebar button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 7px 10px;
+  border: 2px solid transparent;
+  border-radius: var(--world-radius);
+  background: transparent;
+  color: var(--world-ink);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: left;
+  box-shadow: none;
+  overflow-wrap: anywhere;
+  transition: background-color 110ms ease, border-color 110ms ease, color 110ms ease, transform 90ms ease;
+}
+
+.teacher-world-paper .teacher-sidebar button:hover:not(:disabled) {
+  background: #ede0be;
+  border-color: var(--world-gold-border);
+  color: var(--world-ink);
+  transform: none;
+  box-shadow: none;
+}
+
+.teacher-world-paper .teacher-sidebar button:active:not(:disabled) {
+  transform: translate(1px, 1px);
+}
+
+.teacher-world-paper .teacher-sidebar button[aria-current="page"] {
+  border-color: #194a2b;
+  background: linear-gradient(#367b45, var(--world-forest));
+  color: #fffbed;
+  font-weight: 800;
+  box-shadow: inset 0 0 0 1px #76a16488, 2px 2px 0 #194a2b55;
+}
+
+.teacher-world-paper .teacher-sidebar button[aria-current="page"]:hover:not(:disabled) {
+  background: linear-gradient(#3f8b4f, #285d34);
+  color: #fffbed;
+}
+
+.teacher-world-paper .teacher-sidebar button.is-unready:not([aria-current="page"]) {
+  color: var(--world-muted);
+}
+
+.sidebar-item-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sidebar-item-label {
+  overflow-wrap: anywhere;
+}
+
+.sidebar-item-badge {
+  flex: 0 0 auto;
+  padding: 2px 6px;
+  border: 1px solid #b7a889;
+  border-radius: var(--world-radius);
+  background: #efe6d1;
+  color: var(--world-muted);
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.teacher-world-paper button[aria-current="page"] .sidebar-item-badge {
+  border-color: #93c497;
+  background: #1f4f2b;
+  color: #f3fbe9;
+}
+
+/* ==========================================================================
+   Class Picker & Search
+   ========================================================================== */
 .teacher-world-paper .teacher-class-picker {
   display: grid;
   gap: 16px;
@@ -179,30 +700,91 @@
 }
 
 .teacher-class-search input {
-  min-height: 52px;
+  min-height: 48px;
   width: 100%;
-  padding: 12px;
-  border: 2px solid #a49c79;
-  border-radius: var(--world-radius);
-  background: var(--world-card);
-  color: var(--world-ink);
-  font: inherit;
 }
 
+/* ==========================================================================
+   TeacherServiceHub (Guild Quest Board)
+   ========================================================================== */
 .teacher-service-hub {
   display: grid;
-  gap: 18px;
+  gap: 20px;
 }
 
 .teacher-service-heading h2 {
   margin: 8px 0 4px;
-  font-size: clamp(1.45rem, 2.5vw, 2rem);
+  font-size: clamp(1.35rem, 2.3vw, 1.85rem);
 }
 
 .teacher-service-heading p,
-.teacher-service-card p {
+.teacher-service-card-desc {
   margin: 0;
   color: var(--world-muted);
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+
+.teacher-hub-quick-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.teacher-hub-quick-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 2px solid var(--world-gold-border);
+  border-radius: var(--world-radius);
+  background: #fbf3de;
+  box-shadow: 2px 2px 0 #72502e33;
+}
+
+.teacher-hub-quick-copy {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.teacher-hub-quick-copy strong {
+  font-size: 0.96rem;
+  color: var(--world-ink);
+}
+
+.teacher-hub-quick-copy span {
+  font-size: 0.84rem;
+  color: var(--world-muted);
+  line-height: 1.4;
+}
+
+.teacher-hub-quick-card .world-button {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 7px 14px;
+  font-size: 0.9rem;
+}
+
+.teacher-service-section {
+  display: grid;
+  gap: 12px;
+}
+
+.teacher-service-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.teacher-service-section-head h3 {
+  margin: 0;
+  font-size: 1.08rem;
+  color: var(--world-wood-dark);
 }
 
 .teacher-service-grid {
@@ -213,7 +795,7 @@
 
 .teacher-service-card {
   display: grid;
-  align-content: start;
+  grid-template-rows: auto 1fr auto;
   gap: 12px;
   min-width: 0;
   padding: 18px;
@@ -222,27 +804,73 @@
   background-color: var(--world-card);
   background-image: var(--world-parchment-texture);
   background-size: 512px;
-  box-shadow: 3px 3px 0 #a8b28b;
+  box-shadow: 3px 3px 0 #8a734b55;
+  transition: transform 120ms ease, box-shadow 120ms ease, border-color 120ms ease;
+}
+
+.teacher-service-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 3px 5px 0 #72502e66;
 }
 
 .teacher-service-card--available {
   border-color: var(--world-forest-border);
+  box-shadow: 3px 3px 0 #355f3c55;
+}
+
+.teacher-service-card--available:hover {
+  box-shadow: 3px 5px 0 #24532f66;
+}
+
+.teacher-service-card--pending {
+  background-color: #faf3e1;
+  border-style: dashed;
+  border-color: #b79c6d;
+}
+
+.teacher-service-card-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.teacher-service-card-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 56px;
+  width: 56px;
+  height: 56px;
+  border: 2px solid var(--world-gold-border);
+  border-radius: var(--world-radius);
+  background: var(--world-paper);
+  box-shadow: inset 0 0 0 1px #fffdf5;
 }
 
 .teacher-service-card-head {
   display: grid;
   justify-items: start;
   gap: 6px;
+  min-width: 0;
 }
 
 .teacher-service-card h3 {
   margin: 0;
-  font-size: 1.25em;
+  font-size: 1.15rem;
+  line-height: 1.3;
   overflow-wrap: anywhere;
 }
 
+.teacher-service-card-footer {
+  display: flex;
+  align-items: center;
+  padding-top: 4px;
+}
+
 .teacher-service-card .world-button {
-  justify-self: start;
+  min-height: 46px;
+  font-size: 0.98rem;
   max-width: 100%;
 }
 
@@ -251,17 +879,31 @@
   gap: 20px;
 }
 
+.teacher-service-connection-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.teacher-connection-box {
+  padding: 16px;
+  border: 2px solid var(--world-gold-border);
+  border-radius: var(--world-radius);
+  background: var(--world-paper);
+}
+
 .teacher-service-connection h3 {
-  margin: 0 0 12px;
+  margin: 0 0 10px;
+  font-size: 1.05rem;
 }
 
 .teacher-service-connection ul {
   margin: 0 0 12px;
-  padding-inline-start: 24px;
+  padding-inline-start: 22px;
 }
 
 .teacher-service-connection li + li {
-  margin-top: 8px;
+  margin-top: 6px;
 }
 
 .teacher-world-paper [data-teacher-page-title]:focus {
@@ -269,36 +911,100 @@
   outline-offset: 3px;
 }
 
+/* ==========================================================================
+   Mobile Drawer (<= 900px) & Compact Mobile Header (<= 640px)
+   ========================================================================== */
 .teacher-world-paper .mobile-teacher-menu {
-  border: 2px solid var(--world-gold-border);
+  border: 2px solid var(--world-wood-border);
   border-radius: var(--world-radius);
-  background: var(--world-card);
+  background: #f6e9cc;
+  box-shadow: 2px 2px 0 #4e331f33;
 }
 
 .teacher-world-paper .mobile-teacher-menu summary {
-  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 46px;
   padding: 10px 14px;
-  font-weight: 750;
+  border: none;
+  border-radius: var(--world-radius);
+  background: transparent;
+  color: var(--world-ink);
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.teacher-world-paper .mobile-teacher-menu nav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 10px;
+  margin-top: 0;
+  border-top: 2px solid var(--world-gold-border);
+  border-left: none;
+  border-right: none;
+  border-bottom: none;
+  border-radius: 0 0 var(--world-radius) var(--world-radius);
+  background: var(--world-paper);
+}
+
+.teacher-world-paper .mobile-teacher-menu .sidebar-label {
+  grid-column: 1 / -1;
+  margin: 8px 2px 2px;
+}
+
+.teacher-world-paper .mobile-teacher-menu .sidebar-label:first-child {
+  margin-top: 0;
 }
 
 .teacher-world-paper .mobile-teacher-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
   width: 100%;
-  min-height: 48px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 2px solid var(--world-gold-border);
   border-radius: var(--world-radius);
+  background: var(--world-card);
   color: var(--world-ink);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-align: left;
+  box-shadow: 1px 2px 0 #4f351c33;
+}
+
+.teacher-world-paper .mobile-teacher-menu button:hover:not(:disabled) {
+  background: #f9edc9;
+  border-color: var(--world-wood);
+  color: var(--world-ink);
+  transform: none;
+}
+
+.teacher-world-paper .mobile-teacher-menu button[aria-current="page"] {
+  border-color: #194a2b;
+  background: var(--world-forest);
+  color: #fffbed;
+  box-shadow: 1px 2px 0 #194a2b55;
 }
 
 @media (max-width: 900px) {
-  .teacher-world-page {
-    margin-block: 0 20px;
+  .app-shell.teacher-world-shell > .content {
+    padding: clamp(12px, 2.5vw, 20px) clamp(10px, 2.5vw, 18px) 44px;
   }
 
   .teacher-world-paper {
     padding: 14px;
+    gap: 14px;
   }
 
   .teacher-world-paper .teacher-shell {
     grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
   }
 
   .teacher-world-paper .teacher-sidebar {
@@ -309,8 +1015,61 @@
     display: block;
   }
 
+  .teacher-hub-quick-strip,
   .teacher-service-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .app-shell.teacher-world-shell > .content {
+    padding: 12px 10px 36px;
+  }
+
+  .teacher-world-page .world-page-header {
+    min-height: 0;
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .teacher-world-page .world-page-header h1.student-page-title {
+    font-size: 1.32rem;
+    gap: 8px;
+  }
+
+  .teacher-world-page .world-page-header .world-pixel-icon {
+    flex-basis: 42px;
+    width: 42px;
+    height: 42px;
+    margin-block: -4px;
+  }
+
+  .teacher-world-page .world-page-header .world-button {
+    min-height: 42px;
+    padding: 6px 10px;
+    font-size: 0.85rem;
+  }
+
+  .teacher-world-paper {
+    padding: 12px;
+    gap: 12px;
+  }
+
+  .teacher-world-paper .teacher-context {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .teacher-context-crest {
+    gap: 8px;
+  }
+
+  .teacher-hub-quick-card {
+    flex-wrap: wrap;
+  }
+
+  .teacher-service-connection-head {
+    flex-direction: column;
   }
 }
 

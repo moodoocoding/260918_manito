@@ -5,7 +5,7 @@ import ts from "typescript";
 
 const source = await readFile(new URL("../web/src/teacherNavigation.ts", import.meta.url), "utf8");
 const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
-const { teacherLanding, teacherLocation, teacherServiceCatalog } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
+const { teacherLanding, teacherLocation, teacherNavigationGroups, teacherPages, teacherServiceCatalog } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
 
 test("sign-in opens the existing one-class service hub without creating or substituting a class", () => {
   assert.deepEqual(teacherLanding("/teacher", ["existing-class"]), { classId: "existing-class", page: "services" });
@@ -67,4 +67,26 @@ test("class-board status depends only on VITE_CLASS_BOARD_READY and not VITE_SCH
   const boardOperational = boardReady.teacherServiceCatalog.find((service) => service.id === "class-board");
   assert.equal(boardOperational.status, "학급별 관리");
   assert.equal(boardOperational.operational, true);
+});
+
+test("sidebar navigation is consolidated into 3 groups while preserving all routes and page IDs", () => {
+  assert.deepEqual(
+    teacherNavigationGroups.map((group) => group.label),
+    ["학급 공통 관리", "교실 서비스", "마니또 운영"],
+  );
+  assert.deepEqual(
+    teacherNavigationGroups.map((group) => group.pages.map((page) => page.id)),
+    [
+      ["services", "students", "settings"],
+      ["today-tasks", "mailbox", "class-board"],
+      ["overview", "rounds", "assignments", "status", "history"],
+    ],
+  );
+  for (const page of teacherPages) {
+    if (page.id === "classes") {
+      assert.deepEqual(teacherLocation("/teacher"), { classId: null, page: "classes" });
+    } else {
+      assert.deepEqual(teacherLocation(`/teacher/classes/c1/${page.id}`), { classId: "c1", page: page.id });
+    }
+  }
 });

@@ -1,0 +1,1543 @@
+/* ==========================================================================
+   Manitto Operations — Warm Parchment & Wood Web-Game Theme
+   Scoped to Manitto teacher screens inside .teacher-world-paper
+   ========================================================================== */
+
+/* Shared Page Header & Utilities */
+.teacher-world-paper .round-panel,
+.teacher-world-paper .teacher-assignments {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+.teacher-world-paper .round-panel > .page-header,
+.teacher-world-paper .teacher-assignments > .page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid var(--world-gold-border);
+}
+
+.teacher-world-paper .round-panel > .page-header h2,
+.teacher-world-paper .teacher-assignments > .page-header h2 {
+  margin: 0;
+  font-size: clamp(1.3rem, 2.2vw, 1.65rem);
+  line-height: 1.3;
+  color: var(--world-ink);
+}
+
+.teacher-world-paper .round-panel > .page-header p,
+.teacher-world-paper .teacher-assignments > .page-header p {
+  margin: 4px 0 0;
+  font-size: 0.94rem;
+  color: var(--world-muted);
+}
+
+.manitto-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.manitto-stack {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* ==========================================================================
+   Manitto Overview — Hero Banner, Alert Cards & 4-Card Quest Grid
+   ========================================================================== */
+.teacher-world-paper .season-status-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 0;
+  padding: 18px 20px;
+  border: 2px solid var(--world-gold-border);
+  border-left-width: 6px;
+  border-radius: var(--world-radius);
+  background-color: var(--world-paper);
+  background-image: var(--world-parchment-texture);
+  background-size: 512px;
+  box-shadow: inset 0 0 0 1px #fffdf5, 2px 3px 0 #72502e33;
+}
+
+.teacher-world-paper .season-status-banner.is-active {
+  border-color: var(--world-forest-border);
+  border-left-color: var(--world-forest);
+  background-color: #f3f8e8;
+}
+
+.teacher-world-paper .season-status-banner.is-empty {
+  border-style: dashed;
+  border-left-style: solid;
+  border-color: var(--world-wood);
+  background-color: #fcf4df;
+}
+
+.teacher-world-paper .season-status-banner h3 {
+  margin: 8px 0 4px;
+  font-size: 1.24rem;
+  color: var(--world-ink);
+}
+
+.teacher-world-paper .season-status-banner p {
+  margin: 0;
+  color: var(--world-muted);
+  font-size: 0.93rem;
+}
+
+.manitto-banner-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Alert Quest Cards (Replacing inline #f59e0b / #2563eb borderLeft cards) */
+.manitto-alert-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 16px 18px;
+  border: 2px solid var(--world-gold-border);
+  border-left-width: 6px;
+  border-radius: var(--world-radius);
+  background-color: var(--world-card);
+  background-image: var(--world-parchment-texture);
+  background-size: 512px;
+  box-shadow: 2px 3px 0 #72502e33;
+}
+
+.manitto-alert-card--urgent {
+  border-color: var(--world-error-border);
+  border-left-color: var(--world-danger-bg);
+  background-color: var(--world-warning-bg);
+  background-image: none;
+}
+
+.manitto-alert-card--info {
+  border-color: var(--world-forest-border);
+  border-left-color: var(--world-forest);
+  background-color: var(--world-info-bg);
+  background-image: none;
+}
+
+.manitto-alert-card__body {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.manitto-alert-card__copy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.manitto-alert-card__copy strong {
+  font-size: 1rem;
+  color: var(--world-ink);
+  line-height: 1.4;
+}
+
+.manitto-alert-card__copy p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--world-muted);
+  line-height: 1.5;
+}
+
+/* Consistent 4-Card Summary Quest Grid */
+.manitto-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.manitto-summary-card {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 12px;
+  min-width: 0;
+  padding: 18px;
+  border: 2px solid var(--world-gold-border);
+  border-radius: var(--world-radius);
+  background-color: var(--world-card);
+  background-image: var(--world-parchment-texture);
+  background-size: 512px;
+  box-shadow: 2px 3px 0 #8a734b44;
+}
+
+.manitto-summary-card--urgent {
+  border-color: var(--world-danger-border);
+  background-color: #fff4ec;
+  background-image: none;
+  box-shadow: inset 4px 0 0 var(--world-danger-bg), 2px 3px 0 #7a3b2544;
+}
+
+.manitto-summary-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.manitto-summary-card__title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.manitto-summary-card__title h3 {
+  margin: 0;
+  font-size: 1.06rem;
+  line-height: 1.3;
+  color: var(--world-ink);
+}
+
+.manitto-summary-card__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  border: 1.5px solid var(--world-gold-border);
+  border-radius: var(--world-radius);
+  background: var(--world-paper);
+}
+
+.manitto-summary-card__body {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+
+.manitto-summary-card__metric {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 850;
+  color: var(--world-ink);
+  line-height: 1.3;
+}
+
+.manitto-summary-card__desc {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--world-muted);
+  line-height: 1.5;
+}
+
+.manitto-summary-card__footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: 2px;
+}
+
+.teacher-world-paper .date-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.teacher-world-paper .date-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border: 1.5px solid var(--world-gold-border);
+  border-radius: var(--world-radius);
+  background: var(--world-paper);
+  color: var(--world-ink);
+  font-size: 0.82rem;
+  font-weight: 750;
+}
+
+.teacher-world-paper .date-chip--new {
+  border-color: var(--world-forest-border);
+  background: var(--world-success-bg);
+  color: #1d4e2a;
+}
+
+/* ==========================================================================
+   Rounds Setup Wizard — Clickable 4-Step Wood Stepper
+   ========================================================================== */
+.teacher-world-paper .teacher-page-form {
+  display: grid;
+  gap: 16px;
+  max-width: none;
+  min-width: 0;
+}
+
+.manitto-wizard-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.teacher-world-paper .round-nav {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border: 2px solid var(--world-wood-border);
+  border-radius: var(--world-radius);
+  background: #f2e4c3;
+  box-shadow: inset 0 0 0 1px #fff8e6;
+}
+
+.teacher-world-paper .round-nav li {
+  margin: 0;
+  padding: 0;
+  border-radius: var(--world-radius);
+  background: transparent;
+}
+
+.teacher-world-paper .round-nav button.manitto-step-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 10px;
+  border: 2px solid transparent;
+  border-radius: var(--world-radius);
+  background: var(--world-card);
+  color: var(--world-ink);
+  font-size: 0.9rem;
+  font-weight: 750;
+  text-align: left;
+  box-shadow: 1px 2px 0 #72502e33;
+}
+
+.teacher-world-paper .round-nav button.manitto-step-btn:hover:not(:disabled) {
+  border-color: var(--world-wood);
+  background: #fff7dd;
+  color: var(--world-ink);
+}
+
+.teacher-world-paper .round-nav button.manitto-step-btn.is-completed:not([aria-current="step"]) {
+  border-color: var(--world-forest-border);
+  background: var(--world-success-bg);
+  color: #1d4e2a;
+}
+
+.teacher-world-paper .round-nav button.manitto-step-btn[aria-current="step"] {
+  border-color: #194a2b;
+  background: linear-gradient(#367b45, var(--world-forest));
+  color: #fffbed;
+  box-shadow: inset 0 -2px 0 #194a2b, 1px 2px 0 #194a2b55;
+}
+
+.manitto-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 26px;
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid var(--world-wood-border);
+  border-radius: var(--world-radius);
+  background: var(--world-paper-shade);
+  color: var(--world-wood-dark);
+  font-size: 0.82rem;
+  font-weight: 850;
+}
+
+.manitto-step-btn.is-completed:not([aria-current="step"]) .manitto-step-num {
+  border-color: var(--world-forest);
+  background: var(--world-forest);
+  color: #fffbed;
+}
+
+.manitto-step-btn[aria-current="step"] .manitto-step-num {
+  border-color: #fffbed;
+  background: #1f4f2b;
+  color: #fffbed;
+}
+
+.manitto-step-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+
+.manitto-wizard-body {
+  display: grid;
+  gap: 16px;
+  padding: 18px 20px;
+  border: 2px solid var(--world-gold-border);
+  border-radius: var(--world-radius);
+  background: var(--world-paper);
+  box-shadow: inset 0 0 0 1px #fffdf5;
+}
+
+.manitto-wizard-body > h3 {
+  margin: 0;
+  font-size: 1.15rem;
+  color: var(--world-ink);
+}
+
+.manitto-wizard-body label {
+  display: grid;
+  gap: 6px;
+  font-weight: 750;
+  color: var(--world-ink);
+}
+
+.teacher-world-paper .season-presets {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+
+.teacher-world-paper .season-presets span {
+  font-size: 0.9rem;
+  font-weight: 750;
+  color: var(--world-muted);
+}
+
+.manitto-section-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.manitto-section-bar h3,
+.manitto-section-bar h4 {
+  margin: 0;
+}
+
+.manitto-fieldset {
+  margin: 0;
+  padding: 14px 16px;
+  border: 2px solid var(--world-gold-border);
+  border-radius: var(--world-radius);
+  background: var(--world-card);
+  display: grid;
+  gap: 10px;
+}
+
+.manitto-fieldset legend {
+  padding: 0 6px;
+  font-weight: 800;
+  color: var(--world-wood-dark);
+}
+
+.manitto-exclusion-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.manitto-exclusion-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 12px;
+  border: 1.5px solid var(--world-gold-border);
+  border-radius: var(--world-radius);
+  background: var(--world-paper);
+  color: var(--world-ink);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+/* Step 3: Mission Picker */
+.manitto-mission-toolbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  padding: 12px 14px;
+  border: 2px solid var(--world-gold-border);
+  border-radius: var(--world-radius);
+  background: var(--world-card);
+}
+
+.manitto-mission-search {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.manitto-mission-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.teacher-world-paper .mission-category {
+  margin: 6px 0 0;
+  padding: 14px 16px;
+  border: 1.5px solid var(--world-gold-border);
+  border-radius: var(--world-radius);
+  background: var(--world-card);
+  display: grid;
+  gap: 12px;
+}
+
+.manitto-category-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1.5px solid var(--world-paper-shade);
+}
+
+.manitto-category-head h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1.02rem;
+  color: var(--world-wood-dark);
+}
+
+.manitto-custom-mission-item {
+  display: grid;
+  gap: 6px;
+}
+
+.manitto-custom-mission-edit {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 2px solid var(--world-wood-border);
+  border-radius: var(--world-radius);
+  background: var(--world-paper);
+}
+
+.teacher-world-paper .custom-mission-form {
+  display: grid;
+  gap: 10px;
+  max-width: none;
+  margin-top: 4px;
+  padding: 16px;
+  border: 2px dashed var(--world-gold-border);
+  border-radius: var(--world-radius);
+  background: var(--world-card);
+}
+
+.manitto-custom-mission-row {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.manitto-custom-mission-row > label {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+/* Step 4: Summary & Readiness Checklist */
+.manitto-checklist {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 14px 16px;
+  border: 2px solid var(--world-gold-border);
+  border-radius: var(--world-radius);
+  background: var(--world-card);
+}
+
+.manitto-check-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1.5px solid var(--world-paper-shade);
+  border-radius: var(--world-radius);
+  background: var(--world-paper);
+  font-size: 0.9rem;
+}
+
+.manitto-check-item.is-ok {
+  border-color: var(--world-forest-border);
+  background: var(--world-info-bg);
+}
+
+.manitto-check-item.is-missing {
+  border-color: var(--world-error-border);
+  background: var(--world-error-bg);
+}
+
+.teacher-world-paper .review-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.teacher-world-paper .review-summary > div {
+  padding: 14px 16px;
+  border: 1.5px solid var(--world-gold-border);
+  border-radius: var(--world-radius);
+  background: var(--world-card);
+}
+
+.teacher-world-paper .review-summary dt {
+  margin: 0 0 4px;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--world-muted);
+}
+
+.teacher-world-paper .review-summary dd {
+  margin: 0;
+  color: var(--world-ink);
+  font-weight: 650;
+}
+
+.manitto-wizard-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 2px solid var(--world-gold-border);
+}
+
+/* ==========================================================================
+   Round Detail Lifecycle Controls & Paused Extension
+   ========================================================================== */
+.teacher-world-paper .round-lifecycle-box {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 16px 18px;
+  border: 2px solid var(--world-gold-border);
+  border-radius: var(--world-radius);
+  background: var(--world-paper);
+}
+
+.manitto-lifecycle-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.manitto-lifecycle-head strong {
+  font-size: 1.02rem;
+  color: var(--world-ink);
+}
+
+.manitto-lifecycle-main {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.manitto-lifecycle-danger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1.5px dashed #cfa38e;
+}
+
+.manitto-lifecycle-danger-label {
+  font-size: 0.84rem;
+  font-weight: 750;
+  color: var(--world-error-ink);
+}
+
+.manitto-lifecycle-danger-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.manitto-extend-box {
+  display: grid;
+  gap: 12px;
+  padding: 16px 18px;
+  border: 2px solid var(--world-wood-border);
+  border-radius: var(--world-radius);
+  background: var(--world-card);
+}
+
+.manitto-extend-box h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.manitto-extend-row {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.manitto-extend-row label {
+  display: grid;
+  gap: 6px;
+  font-weight: 750;
+  flex: 0 1 240px;
+}
+
+/* ==========================================================================
+   Reflections Cards (Warm Parchment — Zero Inline Slate Styles)
+   ========================================================================== */
+.manitto-reflections-section {
+  display: grid;
+  gap: 14px;
+  padding: 18px 20px;
+  border: 2px solid var(--world-gold-border);
+  border-radius: var(--world-radius);
+  background: var(--world-paper);
+}
+
+.manitto-reflections-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding-bottom: 10px;
+  border-bottom: 1.5px solid var(--world-gold-border);
+}
+
+.manitto-reflections-head h3 {
+  margin: 0;
+  font-size: 1.12rem;
+  color: var(--world-ink);
+}
+
+.manitto-reflections-head p {
+  margin: 4px 0 0;
+  font-size: 0.9rem;
+  color: var(--world-muted);
+}
+
+.manitto-reflection-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 12px;
+}
+
+.manitto-reflection-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 2px solid var(--world-gold-border);
+  border-top: 4px solid var(--world-wood);
+  border-radius: var(--world-radius);
+  background: var(--world-card);
+  box-shadow: 2px 2px 0 #8a734b33;
+}
+
+.manitto-reflection-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+
+.manitto-reflection-card__head strong {
+  font-size: 1.04rem;
+  color: var(--world-ink);
+}
+
+.manitto-reflection-carer {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--world-muted);
+}
+
+.manitto-reflection-quote {
+  padding: 10px 12px;
+  border: 1.5px solid var(--world-paper-shade);
+  border-radius: var(--world-radius);
+  background: var(--world-paper);
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+
+.manitto-reflection-quote__label {
+  margin-bottom: 4px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--world-wood-dark);
+}
+
+.manitto-reflection-quote p {
+  margin: 0;
+  color: var(--world-ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.manitto-reflection-quote p.is-empty {
+  color: var(--world-muted);
+  font-style: italic;
+}
+
+/* ==========================================================================
+   Round List & History Selection Highlight
+   ========================================================================== */
+.teacher-world-paper .round-list {
+  display: grid;
+  gap: 10px;
+}
+
+.teacher-world-paper .round-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  width: 100%;
+  padding: 14px 18px;
+  border: 2px solid var(--world-gold-border);
+  border-radius: var(--world-radius);
+  background: var(--world-card);
+  color: var(--world-ink);
+  text-align: left;
+  box-shadow: 2px 2px 0 #8a734b33;
+}
+
+.teacher-world-paper .round-list button:hover:not(:disabled) {
+  border-color: var(--world-wood);
+  background: #fff9e3;
+  color: var(--world-ink);
+}
+
+.teacher-world-paper .round-list button[aria-pressed="true"],
+.teacher-world-paper .round-list button.is-active {
+  border-color: var(--world-forest-border);
+  background: var(--world-info-bg);
+  color: var(--world-ink);
+  box-shadow: inset 5px 0 0 var(--world-forest), 2px 3px 0 #355f3c44;
+}
+
+.manitto-round-row-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.manitto-round-row-copy strong {
+  font-size: 1.02rem;
+  color: var(--world-ink);
+}
+
+.manitto-round-row-copy small {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--world-muted);
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   Status & Monitoring — Flattened Nesting, Filter Chips & Warm Chat Palette
+   ========================================================================== */
+.teacher-world-paper .teacher-status-layout {
+  display: grid;
+  gap: 16px;
+  margin-top: 0;
+  min-width: 0;
+}
+
+.teacher-world-paper .status-round-context {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  border: 2px solid var(--world-gold-border);
+  border-left: 5px solid var(--world-forest);
+  border-radius: var(--world-radius);
+  background: var(--world-paper);
+  color: var(--world-ink);
+}
+
+.teacher-world-paper .status-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--world-paper-shade);
+}
+
+.teacher-world-paper .status-section-title {
+  margin: 0;
+  font-size: 1.15rem;
+  color: var(--world-ink);
+}
+
+/* Filter Bar & Chips */
+.manitto-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+}
+
+.manitto-search-field {
+  flex: 1 1 220px;
+  max-width: 340px;
+  min-width: 0;
+}
+
+.manitto-search-field input {
+  width: 100%;
+}
+
+.manitto-filter-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.teacher-world-paper button.manitto-chip-btn {
+  min-height: 36px;
+  padding: 5px 12px;
+  border: 1.5px solid var(--world-gold-border);
+  border-radius: var(--world-radius);
+  background: var(--world-paper);
+  color: var(--world-ink);
+  font-size: 0.85rem;
+  font-weight: 750;
+  box-shadow: 1px 1px 0 #72502e33;
+}
+
+.teacher-world-paper button.manitto-chip-btn:hover:not(:disabled) {
+  border-color: var(--world-wood);
+  background: #f9edc9;
+  color: var(--world-ink);
+}
+
+.teacher-world-paper button.manitto-chip-btn[aria-pressed="true"] {
+  border-color: #194a2b;
+  background: var(--world-forest);
+  color: #fffbed;
+  box-shadow: 1px 2px 0 #194a2b55;
+}
+
+/* Student Status Master-Detail Layout */
+.manitto-student-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.manitto-student-workspace.has-selection {
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.15fr);
+}
+
+.teacher-world-paper .teacher-status-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.manitto-student-workspace.has-selection .teacher-status-grid {
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+}
+
+.teacher-world-paper .teacher-status-card {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+}
+
+.manitto-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+/* Highlighted Student Detail Panel */
+.teacher-world-paper .teacher-student-detail {
+  position: sticky;
+  top: 16px;
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 2px solid var(--world-wood-border);
+  border-top: 5px solid var(--world-forest);
+  border-radius: var(--world-radius);
+  background-color: var(--world-card);
+  background-image: var(--world-parchment-texture);
+  background-size: 512px;
+  box-shadow: 3px 4px 0 #4e331f33;
+  animation: worldPanelEnter 160ms ease-out;
+}
+
+.manitto-detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1.5px solid var(--world-gold-border);
+}
+
+.manitto-detail-head h4 {
+  margin: 0;
+  font-size: 1.12rem;
+  color: var(--world-ink);
+}
+
+.teacher-world-paper .teacher-status-missions {
+  display: grid;
+  gap: 10px;
+}
+
+.teacher-world-paper .teacher-status-missions section {
+  padding: 12px 14px;
+  border: 1.5px solid var(--world-gold-border);
+  border-radius: var(--world-radius);
+  background: var(--world-paper);
+}
+
+.teacher-world-paper .teacher-status-missions h5 {
+  margin: 0;
+  font-size: 0.94rem;
+  color: var(--world-wood-dark);
+}
+
+/* Warm World Chat Palette (Overrides cold blue SaaS palette from style.css) */
+.teacher-world-paper .teacher-mail-tabs {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.teacher-world-paper .teacher-conversation-hint {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1.5px solid var(--world-forest-border);
+  border-left: 5px solid var(--world-forest);
+  border-radius: var(--world-radius);
+  background: var(--world-info-bg);
+}
+
+.teacher-world-paper .teacher-conversation-hint p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--world-ink);
+  line-height: 1.5;
+}
+
+.teacher-world-paper .teacher-status-messages {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1.5px solid var(--world-gold-border);
+  border-radius: var(--world-radius);
+  background: var(--world-paper);
+}
+
+.teacher-world-paper .teacher-msg-item {
+  padding: 12px 14px;
+  border-radius: var(--world-radius);
+  display: grid;
+  gap: 8px;
+  box-shadow: 1px 2px 0 #72502e26;
+}
+
+/* Outgoing (Sent by this student) -> Soft Sage / Forest */
+.teacher-world-paper .teacher-msg-item.sent-by-student {
+  margin-left: 16px;
+  border: 1.5px solid #6f9e73;
+  background: #e9f4e2;
+}
+
+/* Incoming (Sent by partner) -> Warm Cream Parchment */
+.teacher-world-paper .teacher-msg-item.sent-by-partner {
+  margin-right: 16px;
+  border: 1.5px solid var(--world-gold-border);
+  background: #fffdf3;
+}
+
+.teacher-world-paper .teacher-msg-badge {
+  border-radius: var(--world-radius);
+  padding: 2px 8px;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.teacher-world-paper .teacher-msg-badge.is-sender {
+  background: var(--world-forest);
+  color: #fffbed;
+  border: 1px solid #194a2b;
+}
+
+.teacher-world-paper .teacher-msg-badge.is-partner {
+  background: var(--world-paper-shade);
+  color: var(--world-wood-dark);
+  border: 1px solid var(--world-gold-border);
+}
+
+.teacher-world-paper .teacher-msg-direction {
+  color: var(--world-ink);
+  font-weight: 750;
+}
+
+.teacher-world-paper .teacher-status-messages small {
+  color: var(--world-muted);
+}
+
+.teacher-world-paper .teacher-msg-content {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid #d7c7a4;
+  border-radius: var(--world-radius);
+  background: #fffdf7;
+  color: var(--world-ink);
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+
+.teacher-world-paper .teacher-msg-item.sent-by-student .teacher-msg-content {
+  border-color: #b7d5b4;
+  background: #f5fbf0;
+}
+
+/* Help Request Cards & Monitored Messages */
+.teacher-world-paper .review-card {
+  margin: 0;
+  padding: 16px 18px;
+  border: 2px solid var(--world-gold-border);
+  border-radius: var(--world-radius);
+  background: var(--world-paper);
+  display: grid;
+  gap: 10px;
+}
+
+.manitto-help-card {
+  border-left: 5px solid var(--world-danger-bg);
+}
+
+.manitto-help-card.is-resolved {
+  border-left-color: var(--world-forest);
+  background: #f6f9ef;
+}
+
+.manitto-help-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.manitto-help-note {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1.5px solid var(--world-gold-border);
+  border-radius: var(--world-radius);
+  background: var(--world-card);
+  color: var(--world-ink);
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.manitto-help-form {
+  display: grid;
+  gap: 8px;
+}
+
+.manitto-help-form label {
+  display: grid;
+  gap: 6px;
+  font-weight: 750;
+}
+
+.manitto-help-form textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.teacher-world-paper .safety-secret {
+  margin: 0;
+  padding: 12px 14px;
+  border: 2px solid var(--world-wood-border);
+  border-left: 5px solid var(--world-wood);
+  border-radius: var(--world-radius);
+  background: #fff8e4;
+  color: var(--world-ink);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Access Support List */
+.manitto-access-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.manitto-access-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 12px 16px;
+  border: 2px solid var(--world-gold-border);
+  border-radius: var(--world-radius);
+  background: var(--world-paper);
+}
+
+.manitto-access-row__info {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.manitto-access-row__head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+
+.manitto-access-row__meta {
+  font-size: 0.86rem;
+  color: var(--world-muted);
+}
+
+/* ==========================================================================
+   TeacherAssignments — Countdown Banner, Search & Parchment Table
+   ========================================================================== */
+.teacher-world-paper .assignment-controls {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  margin: 0;
+  padding: 14px 16px;
+  border: 2px solid var(--world-gold-border);
+  border-radius: var(--world-radius);
+  background: var(--world-paper);
+}
+
+.teacher-world-paper .assignment-controls label {
+  flex-basis: 100%;
+  margin: 0;
+  font-weight: 800;
+  color: var(--world-ink);
+}
+
+.teacher-world-paper .assignment-controls select {
+  flex: 1 1 260px;
+  border-color: #b59a6d;
+  background: var(--world-card);
+}
+
+.manitto-assignment-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 14px 16px;
+  border: 2px solid var(--world-forest-border);
+  border-left: 6px solid var(--world-forest);
+  border-radius: var(--world-radius);
+  background: var(--world-info-bg);
+  color: var(--world-ink);
+}
+
+.manitto-assignment-bar__copy {
+  display: grid;
+  gap: 3px;
+}
+
+.manitto-assignment-bar__copy strong {
+  font-size: 1.04rem;
+}
+
+.manitto-assignment-bar__copy span {
+  font-size: 0.88rem;
+  color: var(--world-muted);
+}
+
+.manitto-countdown-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.manitto-countdown-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border: 1.5px solid var(--world-wood-border);
+  border-radius: var(--world-radius);
+  background: var(--world-warning-bg);
+  color: var(--world-warning-ink);
+  font-size: 0.86rem;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+
+.manitto-countdown-badge.is-low {
+  border-color: var(--world-danger-border);
+  background: var(--world-error-bg);
+  color: var(--world-error-ink);
+}
+
+.manitto-assignment-search-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.teacher-world-paper .assignment-table-wrap {
+  border: 2px solid var(--world-gold-border);
+  border-radius: var(--world-radius);
+  background: var(--world-card);
+  overflow-x: auto;
+}
+
+.teacher-world-paper .teacher-assignments table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.teacher-world-paper .teacher-assignments caption {
+  padding: 12px 14px 8px;
+  font-weight: 800;
+  color: var(--world-wood-dark);
+  background: var(--world-paper);
+  border-bottom: 1.5px solid var(--world-gold-border);
+}
+
+.teacher-world-paper .teacher-assignments thead th {
+  background: var(--world-paper-shade);
+  color: var(--world-wood-dark);
+  font-weight: 800;
+  border-bottom: 2px solid var(--world-gold-border);
+}
+
+.teacher-world-paper .teacher-assignments tbody tr:hover {
+  background: #fff9e6;
+}
+
+.teacher-world-paper .teacher-assignments th,
+.teacher-world-paper .teacher-assignments td {
+  border-bottom: 1px solid var(--world-paper-shade);
+}
+
+/* ==========================================================================
+   TeacherCommunity — Warm Parchment Alignment
+   ========================================================================== */
+.teacher-world-paper .teacher-community {
+  display: grid;
+  gap: 12px;
+  padding: 18px 20px;
+  border: 2px solid var(--world-gold-border);
+  border-radius: var(--world-radius);
+  background-color: var(--world-paper);
+  background-image: var(--world-parchment-texture);
+  background-size: 512px;
+}
+
+.teacher-world-paper .teacher-community-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.teacher-world-paper .teacher-community h3 {
+  margin: 0;
+  font-size: 1.08rem;
+  color: var(--world-ink);
+}
+
+.teacher-world-paper .teacher-community-current,
+.teacher-world-paper .teacher-community-preview {
+  padding: 14px 16px;
+  border: 1.5px solid var(--world-gold-border);
+  border-radius: var(--world-radius);
+  background: var(--world-card);
+  display: grid;
+  gap: 6px;
+}
+
+.teacher-world-paper .teacher-community-preview {
+  border-color: var(--world-forest-border);
+  border-left: 5px solid var(--world-forest);
+  background: var(--world-info-bg);
+}
+
+.teacher-world-paper .teacher-community textarea {
+  border: 2px solid #b59a6d;
+  border-radius: var(--world-radius);
+  background: #fffdf6;
+  color: var(--world-ink);
+}
+
+/* ==========================================================================
+   Responsive Adjustments
+   ========================================================================== */
+@media (max-width: 1039px) {
+  .manitto-student-workspace.has-selection {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .teacher-world-paper .teacher-student-detail {
+    position: static;
+  }
+}
+
+@media (max-width: 720px) {
+  .manitto-overview-grid,
+  .manitto-checklist,
+  .teacher-world-paper .review-summary,
+  .teacher-world-paper .teacher-mail-tabs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .teacher-world-paper .round-nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .teacher-world-paper .teacher-msg-item.sent-by-student {
+    margin-left: 6px;
+  }
+
+  .teacher-world-paper .teacher-msg-item.sent-by-partner {
+    margin-right: 6px;
+  }
+}
+
+@media (max-width: 520px) {
+  .manitto-wizard-body,
+  .manitto-reflections-section,
+  .teacher-world-paper .teacher-community {
+    padding: 14px;
+  }
+
+  .manitto-reflection-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ==========================================================================
+   Print Isolation for Reflections (body.is-printing-reflections)
+   ========================================================================== */
+@media print {
+  body.is-printing-reflections {
+    background: #ffffff !important;
+  }
+
+  body.is-printing-reflections .world-page-header,
+  body.is-printing-reflections .teacher-context,
+  body.is-printing-reflections .teacher-sidebar,
+  body.is-printing-reflections .mobile-teacher-menu,
+  body.is-printing-reflections .teacher-preview-banner,
+  body.is-printing-reflections .round-panel > .page-header,
+  body.is-printing-reflections .season-status-banner,
+  body.is-printing-reflections .round-lifecycle-box,
+  body.is-printing-reflections .manitto-extend-box,
+  body.is-printing-reflections .teacher-community,
+  body.is-printing-reflections .round-list,
+  body.is-printing-reflections .manitto-history-copy-card,
+  body.is-printing-reflections .no-print,
+  body.is-printing-reflections .message {
+    display: none !important;
+  }
+
+  body.is-printing-reflections .app-shell,
+  body.is-printing-reflections .app-shell > .content,
+  body.is-printing-reflections .world-frame,
+  body.is-printing-reflections .world-paper,
+  body.is-printing-reflections .teacher-shell,
+  body.is-printing-reflections .panel {
+    display: block !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    background: #ffffff !important;
+    background-image: none !important;
+    box-shadow: none !important;
+  }
+
+  body.is-printing-reflections .manitto-reflections-printable {
+    display: grid !important;
+    gap: 12px !important;
+    padding: 0 !important;
+    border: none !important;
+    background: #ffffff !important;
+  }
+
+  body.is-printing-reflections .manitto-reflection-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+
+  body.is-printing-reflections .manitto-reflection-card {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    border: 1.5px solid #8a582e !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+  }
+
+  body.is-printing-reflections .manitto-reflection-quote {
+    border: 1px solid #d4ae72 !important;
+    background: #fffdf8 !important;
+  }
+}

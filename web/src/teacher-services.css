@@ -1,0 +1,558 @@
+/* ==========================================================================
+   Teacher Classroom Services — Class Board, Balance Game & Today Tasks
+   ========================================================================== */
+
+.teacher-service-stack {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+.teacher-service-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid var(--world-paper-shade);
+}
+
+.teacher-service-panel-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.teacher-service-panel-title > div {
+  min-width: 0;
+}
+
+.teacher-service-panel-title h2 {
+  margin: 0 0 4px;
+  font-size: clamp(1.28rem, 2.1vw, 1.55rem);
+  line-height: 1.3;
+  color: var(--world-ink);
+}
+
+.teacher-service-panel-title p {
+  margin: 0;
+  color: var(--world-muted);
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+
+.teacher-service-panel-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ==========================================================================
+   Class Board — Notice Editor + Wooden Chalkboard Preview
+   ========================================================================== */
+.board-notice-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(260px, 0.9fr);
+  gap: 18px;
+  align-items: start;
+  min-width: 0;
+}
+
+.board-notice-editor {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.board-notice-label-head,
+.teacher-world-paper label.board-notice-label-head {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-weight: 750;
+  color: var(--world-ink);
+}
+
+.board-notice-char-count {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--world-muted);
+}
+
+.board-notice-editor textarea {
+  width: 100%;
+  min-height: 112px;
+  resize: vertical;
+}
+
+.board-notice-preview {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+  border: 6px solid var(--world-wood-border);
+  border-radius: var(--world-radius);
+  background: var(--world-wood-dark);
+  box-shadow:
+    inset 0 0 0 2px #c28d4b,
+    0 4px 0 var(--world-wood-dark),
+    3px 5px 0 #4e331f38;
+  overflow: hidden;
+}
+
+.board-notice-preview__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 3px solid var(--world-wood-dark);
+  background-color: var(--world-wood);
+  background-image: linear-gradient(#4e331f38, #4e331f38), var(--world-wood-texture);
+  background-size: 512px;
+  color: #fffbed;
+}
+
+.board-notice-preview__title,
+.teacher-world-paper .panel .board-notice-preview__title {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 850;
+  color: #fffbed;
+  text-shadow: 1px 1px var(--world-wood-dark);
+}
+
+.board-notice-preview__board {
+  min-height: 160px;
+  padding: 18px 16px;
+  background: linear-gradient(180deg, #274f38 0%, #1f422e 100%);
+  box-shadow: inset 0 4px 10px #12291c66;
+  color: #fffbed;
+}
+
+.board-notice-preview__body,
+.teacher-world-paper .panel .board-notice-preview__body {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.7;
+  color: #fffbed;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-shadow: 0 1px 0 #132a1d;
+}
+
+.board-notice-preview__empty,
+.teacher-world-paper .panel .board-notice-preview__empty {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.6;
+  color: #d6e4d2;
+}
+
+.board-notice-preview__ledge {
+  height: 10px;
+  border-top: 2px solid #c28d4b;
+  background: linear-gradient(#9b6536, var(--world-wood));
+}
+
+/* ==========================================================================
+   Balance Game — Participation Gauge, A/B Question & Roster Warning
+   ========================================================================== */
+.balance-status-grid {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.balance-summary-bar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  padding: 14px 16px;
+  border: 2px solid var(--world-gold-border);
+  border-radius: var(--world-radius);
+  background: var(--world-paper);
+  box-shadow: inset 0 0 0 1px #fffdf5;
+}
+
+.balance-roster-stat {
+  display: grid;
+  gap: 2px;
+  padding-right: 14px;
+  border-right: 2px solid var(--world-paper-shade);
+}
+
+.balance-roster-stat span {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--world-muted);
+}
+
+.balance-roster-stat strong {
+  font-size: 1.15rem;
+  color: var(--world-ink);
+}
+
+.balance-progress-wrap {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.balance-progress-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.86rem;
+  font-weight: 750;
+  color: var(--world-ink);
+}
+
+.balance-question-card {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 2px solid var(--world-forest-border);
+  border-radius: var(--world-radius);
+  background: #fbf3de;
+  box-shadow: 2px 2px 0 #355f3c33;
+}
+
+.balance-question-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.balance-question-head h3 {
+  margin: 0;
+  font-size: 1.06rem;
+  color: var(--world-ink);
+  overflow-wrap: anywhere;
+}
+
+.balance-choices-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.balance-choice-box {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 2px solid var(--world-gold-border);
+  border-radius: var(--world-radius);
+  background: var(--world-card);
+  min-width: 0;
+}
+
+.balance-choice-box__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.balance-choice-box__label {
+  font-weight: 800;
+  color: var(--world-ink);
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.balance-warning-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  width: 100%;
+}
+
+.balance-warning-box p {
+  margin: 0;
+  flex: 1 1 220px;
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+/* ==========================================================================
+   Today Tasks — Quest Cards Master-Detail Workspace
+   ========================================================================== */
+.teacher-tasks-panel {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+.teacher-tasks-badge-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.teacher-tasks-create-cta {
+  min-height: 46px;
+  padding: 9px 18px;
+  font-size: 0.96rem;
+}
+
+.teacher-tasks-workspace {
+  display: grid;
+  grid-template-columns: minmax(250px, 330px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  min-width: 0;
+}
+
+.teacher-tasks-list-pane {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 2px solid var(--world-gold-border);
+  border-radius: var(--world-radius);
+  background: var(--world-paper);
+  box-shadow: inset 0 0 0 1px #fffdf5;
+}
+
+.teacher-tasks-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--world-paper-shade);
+}
+
+.teacher-tasks-list-head h3 {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--world-wood-dark);
+}
+
+.teacher-tasks-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.teacher-world-paper button.task-quest-card,
+button.task-quest-card {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  min-height: 64px;
+  padding: 13px 14px;
+  border: 2px solid var(--world-gold-border);
+  border-radius: var(--world-radius);
+  background: var(--world-card);
+  color: var(--world-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 2px 3px 0 #8a734b3d;
+  transition: transform 90ms ease, box-shadow 90ms ease, border-color 120ms ease, background-color 120ms ease;
+}
+
+.teacher-world-paper button.task-quest-card:hover:not(:disabled),
+button.task-quest-card:hover:not(:disabled) {
+  border-color: var(--world-wood);
+  background: #fff9e3;
+  color: var(--world-ink);
+  transform: translateY(-1px);
+  box-shadow: 2px 4px 0 #72502e55;
+}
+
+.teacher-world-paper button.task-quest-card:active:not(:disabled),
+button.task-quest-card:active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 #72502e44;
+}
+
+.teacher-world-paper button.task-quest-card[aria-pressed="true"],
+button.task-quest-card[aria-pressed="true"] {
+  border-color: var(--world-forest-border);
+  background: var(--world-info-bg);
+  color: var(--world-ink);
+  box-shadow: inset 4px 0 0 var(--world-forest), 2px 3px 0 #355f3c44;
+}
+
+.task-quest-card__top {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
+}
+
+.task-quest-card__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.97rem;
+  font-weight: 800;
+  line-height: 1.4;
+  color: var(--world-ink);
+  overflow-wrap: anywhere;
+}
+
+.task-quest-card__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.task-quest-card__selected-hint {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--world-forest);
+}
+
+.world-progress--compact {
+  min-height: 24px;
+}
+
+.world-progress--compact .world-progress__label {
+  padding: 2px 8px;
+  font-size: 0.78rem;
+}
+
+.teacher-tasks-empty {
+  display: grid;
+  gap: 8px;
+  padding: 24px 16px;
+  border: 2px dashed var(--world-gold-border);
+  border-radius: var(--world-radius);
+  background: #fbf3de;
+  color: var(--world-muted);
+  text-align: center;
+  line-height: 1.55;
+}
+
+.teacher-tasks-empty strong {
+  color: var(--world-ink);
+}
+
+.teacher-tasks-empty p {
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.teacher-tasks-editor-pane {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  padding: 18px;
+  border: 2px solid var(--world-wood-border);
+  border-radius: var(--world-radius);
+  background: var(--world-paper);
+  box-shadow: inset 0 0 0 1px #fffdf5, 3px 3px 0 #72502e33;
+}
+
+.teacher-tasks-editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--world-gold-border);
+}
+
+.teacher-tasks-editor-head h3 {
+  margin: 0;
+  font-size: 1.1rem;
+  color: var(--world-ink);
+}
+
+.teacher-tasks-form {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.teacher-tasks-form label {
+  display: grid;
+  gap: 6px;
+  font-weight: 750;
+  color: var(--world-ink);
+}
+
+.teacher-tasks-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.teacher-tasks-form-actions-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.teacher-tasks-form-actions .world-button--primary {
+  min-height: 48px;
+  font-size: 1rem;
+}
+
+/* ==========================================================================
+   Responsive Breakpoints (<= 900px, <= 640px)
+   ========================================================================== */
+@media (max-width: 900px) {
+  .board-notice-grid,
+  .teacher-tasks-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .balance-summary-bar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .balance-roster-stat {
+    padding-right: 0;
+    padding-bottom: 10px;
+    border-right: 0;
+    border-bottom: 2px solid var(--world-paper-shade);
+  }
+}
+
+@media (max-width: 640px) {
+  .balance-choices-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .teacher-tasks-create-cta,
+  .teacher-tasks-form-actions .world-button {
+    width: 100%;
+  }
+
+  .teacher-tasks-form-actions-left {
+    width: 100%;
+  }
+
+  .teacher-tasks-editor-pane {
+    padding: 14px;
+  }
+}

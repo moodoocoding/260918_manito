@@ -1,5 +1,6 @@
-import React, { useState, useRef } from "react";
+import React, { useRef, useState } from "react";
 import * as XLSX from "xlsx";
+import { WorldButton } from "./WorldPage";
 
 interface StudentRosterImporterProps {
   onRegister: (names: string[]) => Promise<void>;
@@ -7,46 +8,72 @@ interface StudentRosterImporterProps {
   onCancel?: () => void;
 }
 
-// 한국 초등학교 학생 이름 정제 함수 (2~4자 한글 이름 식별 및 헤더/번호 필터링)
+const EXCLUDE_WORDS = new Set([
+  "이름", "성명", "학생", "학생명", "번호", "출석번호", "성별", "남", "여",
+  "학번", "비고", "연락처", "학년", "반", "담임", "교사", "초등학교", "명렬표",
+  "남학생", "여학생", "합계", "총원", "출석", "결석", "순번",
+  "name", "student", "no", "number", "gender", "note",
+]);
+
+function cleanNicknameToken(raw: string): string {
+  // 제어 문자 제거 및 내부 공백 1칸 정리
+  const withoutControls = raw.replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim();
+  if (!withoutControls) return "";
+
+  // 선행 번호 접두사 제거: "1. 민준2", "2) 별님 A", "03번 Sunny", "#4 가람", "[5] 나래", "01 김민지"
+  let cleaned = withoutControls
+    .replace(/^(?:no\.?\s*|#|\[)?\d+\s*(?:[.)·\-:번\]]+)\s*/i, "")
+    .replace(/^\d+\s+(?=[가-힣a-zA-Z])/, "")
+    .trim();
+
+  // 앞뒤 구분 기호만 정리 (한글·영문·숫자·내부 공백은 보존)
+  cleaned = cleaned.replace(/^[-·•*:,;|/]+/, "").replace(/[-·•*:,;|/]+$/, "").replace(/\s+/g, " ").trim();
+  return cleaned;
+}
+
+function isValidNickname(value: string): boolean {
+  if (value.length < 1 || value.length > 20) return false;
+  // 순수 숫자·기호만 있는 행(출석번호 열 등)은 제외하고 한글/영문이 하나 이상 포함되어야 함
+  if (!/[가-힣a-zA-Z]/.test(value)) return false;
+  if (EXCLUDE_WORDS.has(value.toLocaleLowerCase())) return false;
+  return true;
+}
+
+// 학생 이름·별명 정제 함수 (한글·영문·숫자·내부 공백 보존, 제어문자 및 선행 번호만 제거)
 export function extractStudentNames(rawText: string): string[] {
   if (!rawText) return [];
 
-  // 줄바꿈, 탭, 쉼표, 슬래시, 공백 등으로 1차 토큰화
-  const lines = rawText.split(/[\r\n\t,;/|]+/);
-  const excludeWords = new Set([
-    "이름", "성명", "학생", "학생명", "번호", "출석번호", "성별", "남", "여",
-    "학번", "비고", "연락처", "학년", "반", "담임", "교사", "초등학교", "명렬표",
-    "남학생", "여학생", "합계", "총원", "출석", "결석", "순번"
-  ]);
-
+  const chunks = rawText.split(/[\r\n\t,;/|]+/);
   const candidates: string[] = [];
 
-  for (const line of lines) {
-    const trimmed = line.trim();
-    if (!trimmed) continue;
+  for (const chunk of chunks) {
+    const cleaned = cleanNicknameToken(chunk);
+    if (!cleaned) continue;
 
-    // "1. 김민지", "01 김민지", "1번 김민지" 등에서 번호 제거
-    const withoutNum = trimmed.replace(/^[\d#·.\s번-]+\s*/, "").replace(/\s*[\d#·.\s번-]+$/, "");
-    
-    // 공백으로 나뉜 단어들 확인 (예: "김민지 이준호 박서연")
-    const words = withoutNum.split(/\s+/);
-    for (const word of words) {
-      const cleaned = word.replace(/[^가-힣]/g, ""); // 한글만 추출
-      if (cleaned.length >= 2 && cleaned.length <= 5 && !excludeWords.has(cleaned)) {
-        candidates.push(cleaned);
+    // 한 줄에 한글 이름 3명 이상이 공백으로 나열된 경우(예: "김민지 이준호 박서연")만 분리
+    const spaceTokens = cleaned.split(" ");
+    if (
+      spaceTokens.length >= 3
+      && spaceTokens.every((token) => /^[가-힣]{2,4}$/.test(token))
+    ) {
+      for (const token of spaceTokens) {
+        if (isValidNickname(token)) candidates.push(token);
       }
+      continue;
+    }
+
+    if (isValidNickname(cleaned)) {
+      candidates.push(cleaned);
     }
   }
 
-  // 중복 제거하면서 원래 순서 유지
   return Array.from(new Set(candidates));
 }
 
-// 바이너리 데이터(PDF, HWP 등)에서 한글 텍스트 패턴 추출
+// 바이너리 데이터(PDF, HWP 등)에서 한글 이름 패턴만 보수적으로 추출
 function extractHangulFromBinary(buffer: ArrayBuffer): string[] {
   const bytes = new Uint8Array(buffer);
-  
-  // 1. UTF-8 디코딩 시도
+
   let utf8Text = "";
   try {
     utf8Text = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
@@ -54,7 +81,6 @@ function extractHangulFromBinary(buffer: ArrayBuffer): string[] {
     utf8Text = "";
   }
 
-  // 2. UTF-16LE 디코딩 시도 (HWP 본문 등)
   let utf16Text = "";
   try {
     utf16Text = new TextDecoder("utf-16le", { fatal: false }).decode(bytes);
@@ -63,7 +89,9 @@ function extractHangulFromBinary(buffer: ArrayBuffer): string[] {
   }
 
   const combined = `${utf8Text}\n${utf16Text}`;
-  return extractStudentNames(combined);
+  const matches = combined.match(/[가-힣]{2,4}/g) ?? [];
+  const filtered = matches.filter((word) => !EXCLUDE_WORDS.has(word));
+  return Array.from(new Set(filtered));
 }
 
 export function StudentRosterImporter({ onRegister, busy = false, onCancel }: StudentRosterImporterProps): React.JSX.Element {
@@ -92,7 +120,6 @@ export function StudentRosterImporter({ onRegister, busy = false, onCancel }: St
         for (const sheetName of workbook.SheetNames) {
           const sheet = workbook.Sheets[sheetName];
           if (!sheet) continue;
-          // 셀 데이터 텍스트로 변환
           const jsonRows = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1 });
           for (const row of jsonRows) {
             if (Array.isArray(row)) {
@@ -126,7 +153,7 @@ export function StudentRosterImporter({ onRegister, busy = false, onCancel }: St
         const buffer = await file.arrayBuffer();
         const names = extractHangulFromBinary(buffer);
         if (names.length === 0) {
-          setParseError(`${file.name} 파일에서 이름을 자동으로 추출하기 어려워요. 명단을 복사해 '텍스트 직접 붙여넣기' 탭에 넣어주세요.`);
+          setParseError(`${file.name} 파일에서 이름을 자동으로 추출하기 어려워요. 명단을 복사해 '텍스트 직접 붙여넣기' 탭에 넣어 주세요.`);
         } else {
           setExtractedNames(names);
         }
@@ -144,7 +171,7 @@ export function StudentRosterImporter({ onRegister, busy = false, onCancel }: St
     }
     const names = extractStudentNames(pasteText);
     if (names.length === 0) {
-      setParseError("입력한 내용에서 학생 이름을 찾지 못했어요. 한 줄에 한 명씩 이름을 적어주세요.");
+      setParseError("입력한 내용에서 학생 이름을 찾지 못했어요. 한 줄에 한 명씩 이름이나 별명을 적어 주세요.");
     } else {
       setExtractedNames(names);
     }
@@ -155,95 +182,122 @@ export function StudentRosterImporter({ onRegister, busy = false, onCancel }: St
   }
 
   function addSingleName() {
-    const trimmed = newNameInput.trim().replace(/[^가-힣]/g, "");
-    if (trimmed.length >= 2 && trimmed.length <= 5) {
-      if (!extractedNames.includes(trimmed)) {
-        setExtractedNames((old) => [...old, trimmed]);
-      }
-      setNewNameInput("");
+    const cleaned = cleanNicknameToken(newNameInput);
+    if (cleaned.length < 1 || cleaned.length > 20) {
+      setParseError("이름이나 별명은 1~20자 사이로 입력해 주세요.");
+      return;
     }
+    setParseError(null);
+    if (!extractedNames.includes(cleaned)) {
+      setExtractedNames((old) => [...old, cleaned]);
+    }
+    setNewNameInput("");
+  }
+
+  function openFilePicker() {
+    if (busy) return;
+    fileInputRef.current?.click();
   }
 
   return (
     <div className="roster-importer-card sub-panel">
       <div className="roster-importer-header">
         <div className="header-text-group">
-          <h3>📋 학생 명단 자동 등록 / 가져오기</h3>
-          <p className="field-help">엑셀, PDF, 한글 파일 또는 복사한 명단을 넣으면 학생 이름을 자동으로 찾아 깔끔하게 정리해요.</p>
+          <h3>학생 명단 자동 등록 · 가져오기</h3>
+          <p className="field-help">엑셀·TXT·PDF·한글 파일이나 복사한 명단에서 이름과 별명(한글·영문·숫자·공백 포함)을 깔끔하게 정리해요.</p>
         </div>
         {onCancel && (
           <button type="button" className="small outline close-btn" onClick={onCancel} disabled={busy}>
-            ✕ 닫기
+            닫기
           </button>
         )}
       </div>
 
-      <div className="importer-tabs">
+      <div className="importer-tabs segmented-track" role="tablist" aria-label="명단 가져오기 방식">
         <button
           type="button"
-          className={mode === "file" ? "tab-active" : "outline"}
+          role="tab"
+          aria-selected={mode === "file"}
+          className={`tab-btn${mode === "file" ? " is-active active" : ""}`}
           onClick={() => { setMode("file"); setParseError(null); }}
         >
-          📁 파일 올리기 (엑셀·PDF·한글·TXT)
+          파일 올리기 (엑셀·PDF·한글·TXT)
         </button>
         <button
           type="button"
-          className={mode === "paste" ? "tab-active" : "outline"}
+          role="tab"
+          aria-selected={mode === "paste"}
+          className={`tab-btn${mode === "paste" ? " is-active active" : ""}`}
           onClick={() => { setMode("paste"); setParseError(null); }}
         >
-          ✍️ 텍스트 직접 붙여넣기
+          텍스트 직접 붙여넣기
         </button>
       </div>
 
       {mode === "file" ? (
         <div
-          className={`dropzone ${isDragging ? "is-dragover" : ""}`}
+          role="button"
+          tabIndex={busy ? -1 : 0}
+          aria-disabled={busy || undefined}
+          className={`dropzone${isDragging ? " is-dragover" : ""}`}
           onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
           onDragLeave={() => setIsDragging(false)}
           onDrop={(e) => {
             e.preventDefault();
             setIsDragging(false);
+            if (busy) return;
             const file = e.dataTransfer.files[0];
             if (file) void handleFile(file);
           }}
-          onClick={() => fileInputRef.current?.click()}
+          onClick={openFilePicker}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              openFilePicker();
+            }
+          }}
         >
           <input
             ref={fileInputRef}
             type="file"
+            tabIndex={-1}
+            aria-hidden="true"
             accept=".xlsx,.xls,.csv,.pdf,.hwp,.hwpx,.txt"
             style={{ display: "none" }}
             onChange={(e) => {
               const file = e.target.files?.[0];
               if (file) void handleFile(file);
+              e.target.value = "";
             }}
           />
           <div className="dropzone-content">
-            <span className="dropzone-icon">📄</span>
-            <strong>{fileName ? `선택된 파일: ${fileName}` : "파일을 마우스로 끌어다 놓거나 클릭해 선택하세요"}</strong>
+            <span className="dropzone-icon" aria-hidden="true">📄</span>
+            <strong>{fileName ? `선택된 파일: ${fileName}` : "파일을 끌어다 놓거나 Enter·클릭해 선택하세요"}</strong>
             <small>지원 형식: 엑셀(.xlsx, .xls, .csv), PDF(.pdf), 한글(.hwp, .hwpx), 텍스트(.txt)</small>
           </div>
         </div>
       ) : (
         <div className="paste-input-area">
           <label htmlFor="paste-textarea">
-            나이스 명렬표나 메신저에서 복사한 학생 명단 붙여넣기
+            명렬표나 메신저에서 복사한 학생 명단 붙여넣기
             <textarea
               id="paste-textarea"
               rows={5}
               value={pasteText}
               onChange={(e) => setPasteText(e.target.value)}
-              placeholder={"예시 1:\n1. 김민지\n2. 이준호\n3. 박서연\n\n예시 2 (공백/쉼표 구분):\n김민지, 이준호, 박서연, 최도윤"}
+              placeholder={"예시 1 (번호 포함):\n1. 김민지\n2) 민준2\n3번 별님 A\n4. Sunny\n\n예시 2 (쉼표 구분):\n김민지, 민준2, 별님 A, Sunny"}
             />
           </label>
-          <button type="button" className="outline" onClick={handlePasteParse} disabled={!pasteText.trim()}>
-            명단에서 이름 자동 추출하기
-          </button>
+          <div className="paste-actions-row">
+            <button type="button" className="outline" onClick={handlePasteParse} disabled={busy || !pasteText.trim()}>
+              명단에서 이름 추출하기
+            </button>
+          </div>
         </div>
       )}
 
       {parseError && (
-        <p className="message error" role="alert" style={{ margin: "12px 0 0" }}>
+        <p className="world-state world-state--error importer-error" role="alert">
           {parseError}
         </p>
       )}
@@ -263,8 +317,9 @@ export function StudentRosterImporter({ onRegister, busy = false, onCancel }: St
                 <button
                   type="button"
                   className="tag-remove"
+                  aria-label={`${name} 제거`}
                   onClick={() => removeName(idx)}
-                  title={`${name} 제외`}
+                  disabled={busy}
                 >
                   ✕
                 </button>
@@ -275,8 +330,9 @@ export function StudentRosterImporter({ onRegister, busy = false, onCancel }: St
           <div className="add-single-name-row">
             <input
               type="text"
-              maxLength={10}
-              placeholder="빠진 학생 이름 직접 입력"
+              maxLength={20}
+              aria-label="빠진 학생 이름 또는 별명 직접 입력"
+              placeholder="빠진 이름·별명 입력 (예: 민준2, 별님 A, Sunny)"
               value={newNameInput}
               onChange={(e) => setNewNameInput(e.target.value)}
               onKeyDown={(e) => {
@@ -286,20 +342,20 @@ export function StudentRosterImporter({ onRegister, busy = false, onCancel }: St
                 }
               }}
             />
-            <button type="button" className="small outline" onClick={addSingleName} disabled={!newNameInput.trim()}>
+            <button type="button" className="small outline" onClick={addSingleName} disabled={busy || !newNameInput.trim()}>
               이름 추가
             </button>
           </div>
 
           <div className="importer-action-footer">
-            <button
-              type="button"
-              className="primary-cta wide"
+            <WorldButton
+              variant="primary"
+              className="importer-submit-btn"
               disabled={busy || extractedNames.length === 0}
               onClick={() => void onRegister(extractedNames)}
             >
-              {busy ? "학생 등록 및 4자리 카드 발급 중…" : `✨ 학생 ${extractedNames.length}명 등록하고 카드 만들기`}
-            </button>
+              {busy ? "학생 등록 및 4자리 카드 발급 중…" : `학생 ${extractedNames.length}명 등록하고 카드 만들기`}
+            </WorldButton>
           </div>
         </div>
       )}
